@@ -96,7 +96,11 @@ class BaleErrorLogger
         if ($request) {
             $userId = optional($request->user())->id ?? 'مهمان';
             $lines[] = "🌐 درخواست: {$request->method()} {$request->fullUrl()}";
-            $lines[] = "👤 کاربر: {$userId} | IP: {$request->ip()}";
+            $lines[] = "👤 کاربر: {$userId}";
+            $lines[] = '🌐 ar-real-ip: ' . ($request->header('ar-real-ip') ?? '-');
+            $lines[] = '🌐 CF-Connecting-IP: ' . ($request->header('CF-Connecting-IP') ?? '-');
+            $lines[] = '🌐 X-Real-IP: ' . ($request->header('X-Real-IP') ?? '-');
+            $lines[] = '🌐 Request IP: ' . ($request->ip() ?? '-');
         } else {
             $lines[] = '💻 اجرا از طریق Console / Queue';
         }
