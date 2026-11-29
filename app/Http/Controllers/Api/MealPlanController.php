@@ -14,6 +14,10 @@ class MealPlanController extends Controller
     {
         return "health_data:user_{$userId}";
     }
+    private function areSubscriptionsEnabled(): bool
+    {
+        return false;
+    }
 
     /**
      * دریافت پلن فعال کاربر (و در صورت نبودن، پلن پایه)
@@ -210,6 +214,7 @@ class MealPlanController extends Controller
             ->orderBy('sort_order')
             ->get();
 
+        $subscriptionsEnabled = $this->areSubscriptionsEnabled();
         $usedCount = $formattedPlans->count();
         $canCreateNew = !$plan->is_basic || $usedCount < 1;
 
@@ -217,6 +222,7 @@ class MealPlanController extends Controller
             'success' => true,
             'data'    => [
                 'subscription' => [
+                    'subscriptions_enabled' => $subscriptionsEnabled,
                     'plan_id'        => $plan->id,
                     'plan_name'      => $plan->name,
                     'slug'           => $plan->slug,
@@ -258,13 +264,14 @@ class MealPlanController extends Controller
             'meals.*.calories'   => 'required_with:meals|integer|min:0|max:5000',
         ]);
 
+        $subscriptionsEnabled = $this->areSubscriptionsEnabled();
         $user = $request->user();
         $userId = (int) $user->id;
         $plan = $this->resolveUserPlan($userId);
 
         $existingCount = DB::table('meal_plans')->where('user_id', $userId)->count();
 
-        if ($plan->is_basic && $existingCount >= 1) {
+        if ($subscriptionsEnabled && $plan->is_basic && $existingCount >= 1) {
             return response()->json([
                 'success' => false,
                 'code'    => 'BASIC_PLAN_LIMIT_REACHED',
@@ -411,6 +418,7 @@ class MealPlanController extends Controller
     {
         $userId = (int) $request->user()->id;
         $plan = $this->resolveUserPlan($userId);
+        $subscriptionsEnabled = $this->areSubscriptionsEnabled();
 
         $mealPlan = DB::table('meal_plans')
             ->where('id', $id)
@@ -425,7 +433,7 @@ class MealPlanController extends Controller
         }
 
         $allowBasicDelete = (bool) ($mealPlan->allow_delete_on_basic ?? false);
-        if ($plan->is_basic && !$allowBasicDelete) {
+        if ($subscriptionsEnabled && $plan->is_basic && !$allowBasicDelete) {
             return response()->json([
                 'success' => false,
                 'code'    => 'BASIC_PLAN_DELETE_FORBIDDEN',
