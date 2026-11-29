@@ -36,7 +36,12 @@ return [
     ],
     'novu' => [
         'api_key' => env('NOVU_SECRET_KEY','9bf460e9cafb98ca32e7da42e36a5217'),
-    ]
+    ],
+    'bale' => [
+        'token' => env('BALE_BOT_TOKEN','1911556491:Ao6A093NY9dt77REf9yfVj13pktDlfm_vFc'),
+        'channel_id' => env('BALE_CHANNEL_ID','5881063826'),
+        'enabled' => env('BALE_LOG_ENABLED', true),
+    ],
 
 
 ];
