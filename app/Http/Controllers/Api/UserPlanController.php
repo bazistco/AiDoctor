@@ -359,8 +359,7 @@ class UserPlanController extends Controller
             ->where('plan_history.user_id', $userId)
             ->select(
                 'plan_history.id',
-                'plan_history.paid_price',
-                'plan_history.payment_status',
+                DB::raw('FLOOR(plan_history.paid_price / 10) as paid_price'),                'plan_history.payment_status',
                 'plan_history.created_at',
                 'subscription_plans.name as plan_name',
                 'subscription_plans.duration_days'
