@@ -41,6 +41,9 @@ use App\Http\Controllers\Api\MedicalServiceProviderController;
 use App\Http\Controllers\Api\Admin\AdminServiceController;
 use Kavenegar\KavenegarApi;
 use Illuminate\Support\Facades\Redis;
+Route::get('/test-bale-log', function () {
+    throw new \RuntimeException('تست ارسال خطای مرکزی به کانال بله');
+});
 Route::post('/cron/generate-weekly-slots', [AppointmentController::class, 'generateWeeklySlotsForAllDoctors']);
 Route::get('/cron/send-medication-reminders', [MedicationCronController::class, 'sendReminders']);
 Route::get('/cron/pill-organizer/generate-codes', [PillOrganizerShareController::class, 'cronGenerateMissingCodes']);
