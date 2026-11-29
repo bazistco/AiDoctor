@@ -6,6 +6,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
@@ -29,6 +30,7 @@ class BaleErrorLogger
     public static function report(Throwable $e): void
     {
         if (! config('services.bale.enabled')) {
+            Log::warning('BaleErrorLogger: ارسال غیرفعال است (services.bale.enabled = false)');
             return;
         }
 
@@ -42,20 +44,33 @@ class BaleErrorLogger
         $chatId = config('services.bale.channel_id');
 
         if (! $token || ! $chatId) {
+            Log::warning('BaleErrorLogger: توکن یا شناسه کانال تنظیم نشده است', [
+                'has_token' => ! empty($token),
+                'chat_id' => $chatId,
+            ]);
             return;
         }
 
         try {
             $message = self::formatMessage($e);
 
-            Http::timeout(3)
-                ->connectTimeout(2)
+            $response = Http::timeout(5)
+                ->connectTimeout(3)
                 ->post("https://tapi.bale.ai/bot{$token}/sendMessage", [
                     'chat_id' => $chatId,
                     'text' => $message,
                 ]);
-        } catch (Throwable) {
-            // از بروز خطای زنجیره‌ای در صورت قطعی یا کندی بله جلوگیری می‌شود
+
+            if ($response->failed()) {
+                Log::error('BaleErrorLogger: خطا در پاسخ API بله', [
+                    'status' => $response->status(),
+                    'body' => $response->body(),
+                ]);
+            }
+        } catch (Throwable $baleException) {
+            Log::error('BaleErrorLogger: خطا در اتصال به بله', [
+                'message' => $baleException->getMessage(),
+            ]);
         }
     }
 
