@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Api\Controllers\Auth\AuthController;
+use App\Http\Controllers\Api\AppConfigController;
 use App\Http\Controllers\Api\BeautyClinicController;
 use App\Http\Controllers\Api\DiagnosisController;
 use App\Http\Controllers\Api\Doctor\AppointmentController;
@@ -56,6 +57,7 @@ Route::get('/routes-count', function () {
         'total_routes' => $routes->count(),
     ]);
 });
+Route::get('/app-config', [AppConfigController::class, 'index']);
 Route::get('/check/ip', function (\Illuminate\Http\Request $request) {
     return response()->json([
         'ip' => $request->ip(),
