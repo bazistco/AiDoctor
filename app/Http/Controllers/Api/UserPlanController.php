@@ -135,49 +135,194 @@ class UserPlanController extends Controller
     /**
      * ۳. ایجاد درخواست خرید پلن و انتقال به درگاه
      */
+    /**
+     * شبیه‌سازی استعلام کد تخفیف (بعداً اینجا را با فراخوانی وب‌سرویس خارجی جایگزین کنید)
+     * ورودی و خروجی مبالغ این متد به ریال است.
+     */
+    private function evaluateDiscount(?string $rawCode, int $grossAmountRial): array
+    {
+        $code = strtoupper(trim((string) $rawCode));
+
+        if ($code === '') {
+            return [
+                'valid'           => false,
+                'message'         => 'کد تخفیف وارد نشده است.',
+                'code'            => null,
+                'discount_amount' => 0,
+                'final_amount'    => $grossAmountRial,
+                'discount_ref'    => null,
+                'meta'            => null,
+            ];
+        }
+
+        // شبیه‌سازی موقت کد MED50OFF (۵۰ درصد تخفیف)
+        if ($code === 'MED50OFF') {
+            $percent = 50;
+            $discountAmount = (int) floor($grossAmountRial * ($percent / 100));
+            $finalAmount = max(0, $grossAmountRial - $discountAmount);
+
+            return [
+                'valid'           => true,
+                'message'         => 'کد تخفیف ۵۰ درصدی با موفقیت اعمال شد.',
+                'code'            => $code,
+                'discount_amount' => $discountAmount,
+                'final_amount'    => $finalAmount,
+                'discount_ref'    => 'MOCK-' . $code,
+                'meta'            => [
+                    'source'  => 'mock',
+                    'type'    => 'percent',
+                    'percent' => $percent,
+                ],
+            ];
+        }
+
+        return [
+            'valid'           => false,
+            'message'         => 'کد تخفیف وارد شده معتبر نیست یا منقضی شده است.',
+            'code'            => $code,
+            'discount_amount' => 0,
+            'final_amount'    => $grossAmountRial,
+            'discount_ref'    => null,
+            'meta'            => null,
+        ];
+    }
+
+    /**
+     * استعلام کد تخفیف پیش از پرداخت (مبالغ برگشتی به تومان برای نمایش در فرانت)
+     */
+    public function checkDiscount(Request $request)
+    {
+        $request->validate([
+            'plan_id'       => 'required|integer|exists:subscription_plans,id',
+            'discount_code' => 'required|string|max:64',
+        ]);
+
+        $plan = DB::table('subscription_plans')
+            ->where('id', $request->plan_id)
+            ->where('status', 1)
+            ->first();
+
+        if (! $plan) {
+            return response()->json([
+                'success' => false,
+                'message' => 'پلن انتخابی نامعتبر یا غیرفعال است.',
+            ], 404);
+        }
+
+        $grossAmountRial = (int) $plan->price;
+
+        if ($grossAmountRial <= 0) {
+            return response()->json([
+                'success' => false,
+                'message' => 'امکان اعمال کد تخفیف روی پلن رایگان وجود ندارد.',
+            ], 422);
+        }
+
+        $result = $this->evaluateDiscount($request->input('discount_code'), $grossAmountRial);
+
+        if (! $result['valid']) {
+            return response()->json([
+                'success' => false,
+                'message' => $result['message'],
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => $result['message'],
+            'data'    => [
+                'code'            => $result['code'],
+                'original_price'  => (int) ($grossAmountRial / 10),           // تومان
+                'discount_amount' => (int) ($result['discount_amount'] / 10), // تومان
+                'final_price'     => (int) ($result['final_amount'] / 10),    // تومان
+            ],
+        ]);
+    }
+
+    /**
+     * ۳. ایجاد درخواست خرید پلن (با پشتیبانی از کد تخفیف) و انتقال به درگاه
+     */
     public function purchasePlan(Request $request, OrderService $orderService, PaymentService $paymentService)
     {
         $request->validate([
-            'plan_id' => 'required|integer|exists:subscription_plans,id',
-            'gateway' => 'nullable|string|in:saman,zarinpal'
+            'plan_id'       => 'required|integer|exists:subscription_plans,id',
+            'gateway'       => 'nullable|string|in:saman,zarinpal',
+            'discount_code' => 'nullable|string|max:64',
         ]);
 
         $userId = $request->user()->id;
         $gateway = $request->input('gateway', 'saman');
+        $rawDiscountCode = trim((string) $request->input('discount_code', ''));
 
-        // اطلاعات پلن
-        $plan = DB::table('subscription_plans')->where('id', $request->plan_id)->where('status', 1)->first();
-        if (!$plan) {
+        $plan = DB::table('subscription_plans')
+            ->where('id', $request->plan_id)
+            ->where('status', 1)
+            ->first();
+
+        if (! $plan) {
             return response()->json(['success' => false, 'message' => 'پلن انتخابی نامعتبر یا غیرفعال است.'], 404);
+        }
+
+        $grossAmount = (int) $plan->price; // ریال
+        $finalAmount = $grossAmount;
+        $discountCode = null;
+        $discountAmount = 0;
+        $discountRef = null;
+        $discountMeta = null;
+
+        // اعتبارسنجی مجدد کد تخفیف در سمت سرور (عدم اعتماد به مبلغ فرانت)
+        if ($rawDiscountCode !== '') {
+            $discountCheck = $this->evaluateDiscount($rawDiscountCode, $grossAmount);
+
+            if (! $discountCheck['valid']) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $discountCheck['message'],
+                ], 422);
+            }
+
+            $discountCode   = $discountCheck['code'];
+            $discountAmount = $discountCheck['discount_amount'];
+            $finalAmount    = $discountCheck['final_amount'];
+            $discountRef    = $discountCheck['discount_ref'];
+            $discountMeta   = $discountCheck['meta'];
         }
 
         DB::beginTransaction();
         try {
-            // ایجاد یک رکورد معلق در تاریخچه به عنوان پیش‌فاکتور
+            // ثبت پیش‌فاکتور در تاریخچه با مبلغ نهایی قابل پرداخت
             $historyId = DB::table('plan_history')->insertGetId([
                 'user_id'        => $userId,
                 'plan_id'        => $plan->id,
-                'paid_price'     => $plan->price,
-                'payment_status' => 0, // در انتظار پرداخت
+                'paid_price'     => $finalAmount,
+                'payment_status' => 0,
                 'created_at'     => now(),
                 'updated_at'     => now(),
             ]);
 
-            // ایجاد سفارش در سیستم مالی (reason_id = 9 برای خرید پلن کاربر)
-            $orderResult = $orderService->createOrReuse(
+            $description = "خرید اشتراک - پلن {$plan->name}";
+            if ($discountCode) {
+                $description .= " (کد تخفیف: {$discountCode})";
+            }
+
+            // استفاده از متد اختصاصی پلن‌ها بدون تغییر در createOrReuse
+            $orderResult = $orderService->createPlanOrder(
                 userId: $userId,
                 reasonId: 9,
-                reasonRef: $historyId, // متصل به شناسه تاریخچه
-                amount: $plan->price,
-                description: "خرید اشتراک - پلن {$plan->name}"
+                reasonRef: $historyId,
+                grossAmount: $grossAmount,
+                finalAmount: $finalAmount,
+                discountCode: $discountCode,
+                discountAmount: $discountAmount,
+                discountRef: $discountRef,
+                discountMeta: $discountMeta,
+                description: $description
             );
 
-            // اتصال سفارش به تاریخچه
             DB::table('plan_history')->where('id', $historyId)->update([
-                'transaction_id' => $orderResult['order_id']
+                'transaction_id' => $orderResult['order_id'],
             ]);
 
-            // تولید لینک درگاه
             $callbackUrl = 'https://mediraai.com/api/pg/call_back';
 
             $paymentResult = $paymentService->initiate(
@@ -194,7 +339,7 @@ class UserPlanController extends Controller
                 'data' => [
                     'order_id'    => $orderResult['order_id'],
                     'payment_url' => $paymentResult['payment_url'],
-                ]
+                ],
             ]);
 
         } catch (Exception $e) {
@@ -202,7 +347,6 @@ class UserPlanController extends Controller
             return response()->json(['success' => false, 'message' => 'خطا در ایجاد فاکتور: ' . $e->getMessage()], 500);
         }
     }
-
     /**
      * ۴. تاریخچه خریدهای موفق
      */

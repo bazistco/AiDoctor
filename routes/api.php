@@ -505,6 +505,7 @@ Route::group(['prefix' => 'user'],function (){
          // ذخیره وزن ایده‌آل
          Route::post('/ideal-weight', [HealthController::class, 'saveIdealWeight']);
          Route::prefix('/plans')->group(function () {
+             Route::post('/check-discount', [UserPlanController::class, 'checkDiscount']);
              Route::get('/', [\App\Http\Controllers\Api\UserPlanController::class, 'getPlans']);
              Route::get('/current', [\App\Http\Controllers\Api\UserPlanController::class, 'currentPlan']);
              Route::get('/history', [\App\Http\Controllers\Api\UserPlanController::class, 'getHistory']);

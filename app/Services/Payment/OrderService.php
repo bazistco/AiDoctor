@@ -74,6 +74,51 @@ class OrderService
             'is_new'   => true,
         ];
     }
+    /**
+     * ایجاد سفارش اختصاصی برای خرید پلن با پشتیبانی از کد تخفیف
+     * ستون amount همواره مبلغ نهایی قابل پرداخت (پس از کسر تخفیف) است.
+     *
+     * @return array{order_id: int, amount: int, gross_amount: int, discount_amount: int}
+     */
+    public function createPlanOrder(
+        int     $userId,
+        int     $reasonId,
+        int     $reasonRef,
+        int     $grossAmount,
+        int     $finalAmount,
+        ?string $discountCode = null,
+        int     $discountAmount = 0,
+        ?string $discountRef = null,
+        ?array  $discountMeta = null,
+        ?string $description = null
+    ): array {
+        $hasDiscount = ! empty($discountCode) && $discountAmount > 0;
+
+        $orderId = DB::table('orders')->insertGetId([
+            'user_id'         => $userId,
+            'reason_id'       => $reasonId,
+            'reason_ref'      => $reasonRef,
+            'amount'          => $finalAmount,       // مبلغ نهایی برای درگاه و کال‌بک بانک
+            'gross_amount'    => $grossAmount,       // مبلغ اصلی قبل از تخفیف
+            'discount_code'   => $hasDiscount ? $discountCode : null,
+            'discount_amount' => $hasDiscount ? $discountAmount : 0,
+            // اگر نوع ستون discount_status در دیتابیس عددی (tinyint) است به جای 'applied' عدد 1 بگذارید
+            'discount_status' => $hasDiscount ? 1 : null,
+            'discount_ref'    => $hasDiscount ? $discountRef : null,
+            'discount_meta'   => $hasDiscount && $discountMeta ? json_encode($discountMeta, JSON_UNESCAPED_UNICODE) : null,
+            'status'          => self::STATUS_PENDING,
+            'description'     => $description,
+            'created_at'      => now(),
+            'updated_at'      => now(),
+        ]);
+
+        return [
+            'order_id'        => $orderId,
+            'amount'          => $finalAmount,
+            'gross_amount'    => $grossAmount,
+            'discount_amount' => $hasDiscount ? $discountAmount : 0,
+        ];
+    }
 
     /**
      * انتقال وضعیت با اعمال State Machine
