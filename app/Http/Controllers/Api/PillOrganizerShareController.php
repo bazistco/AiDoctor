@@ -11,6 +11,30 @@ use Illuminate\Support\Str;
 
 class PillOrganizerShareController extends Controller
 {
+    /**
+     * حذف دسترسی کاربر فعلی به تقویم یک فرد اشتراک‌گذاری‌شده
+     */
+    public function removeSharedUser(Request $request, int $ownerId): JsonResponse
+    {
+        $viewerId = $request->user()->id;
+
+        $deleted = DB::table('pill_organizer_shares')
+            ->where('owner_user_id', $ownerId)
+            ->where('viewer_user_id', $viewerId)
+            ->delete();
+
+        if (!$deleted) {
+            return response()->json([
+                'success' => false,
+                'message' => 'دسترسی مورد نظر یافت نشد.',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'تقویم این فرد از لیست شما حذف شد.',
+        ]);
+    }
     public function cronGenerateMissingCodes(Request $request, PillShareCodeService $codeService): JsonResponse
     {
         $secret = 'sosmost666';

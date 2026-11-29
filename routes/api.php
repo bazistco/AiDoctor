@@ -473,6 +473,7 @@ Route::group(['prefix' => 'user'],function (){
              Route::post('/reset-week', [PillOrganizerController::class, 'resetWeek']);
 
 
+             Route::delete('/share/shared-users/{ownerId}', [PillOrganizerShareController::class, 'removeSharedUser']);
              Route::get('/share/my-code', [PillOrganizerShareController::class, 'myCode']);
              Route::get('/share/shared-users', [PillOrganizerShareController::class, 'sharedUsers']);
              Route::post('/share/accept-invite', [PillOrganizerShareController::class, 'acceptInvite']);
