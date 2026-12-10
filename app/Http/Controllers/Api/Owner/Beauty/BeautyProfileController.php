@@ -127,6 +127,8 @@ class BeautyProfileController extends \App\Http\Controllers\Controller
             return $this->success(null);
         }
 
+        $user=DB::table('users')
+            ->where('id', $beautyClinicId)->first();
         $defaultImageUrl = 'https://api.mediraai.com/clinic.jpg';
         $uploadedImageUrl = !empty($lab->image)
             ? (str_starts_with($lab->image, 'http')
@@ -137,6 +139,7 @@ class BeautyProfileController extends \App\Http\Controllers\Controller
         $isVerified = (int) ($lab->is_avatar_verified ?? 0) === 1;
 
         $data = (array) $lab;
+        $data['name'] = $user->name;
         $data['is_avatar_verified'] = (int) ($lab->is_avatar_verified ?? 0);
         $data['image_url'] = ($isVerified && $uploadedImageUrl)
             ? $uploadedImageUrl
