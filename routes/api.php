@@ -390,10 +390,19 @@ Route::group(['prefix' => 'admin'],function (){
 
         Route::post('/users/{id}/doctor-image', [\App\Http\Controllers\Api\Admin\UserController::class, 'uploadDoctorImage']);
         Route::get('/pending-doctors', [\App\Http\Controllers\Api\Admin\UserManagementController::class, 'pendingDoctors']);
-        Route::get('/services', [AdminServiceController::class, 'index']);
-        Route::post('/services', [AdminServiceController::class, 'store']);
-        Route::patch('/services/{id}/status', [AdminServiceController::class, 'updateStatus']);
-        Route::delete('/services/{id}', [AdminServiceController::class, 'destroy']);
+        Route::prefix('/services')->group(function () {
+            // مدیریت سرویس‌های اصلی (service_types)
+            Route::get('/', [AdminServiceController::class, 'index']);
+            Route::post('/', [AdminServiceController::class, 'store']);
+            Route::patch('/{id}/status', [AdminServiceController::class, 'updateStatus']);
+            Route::delete('/{id}', [AdminServiceController::class, 'destroy']);
+
+            // مدیریت زیرسرویس‌های داینامیک بر اساس ستون sub_table_name
+            Route::get('/{id}/sub-services', [AdminServiceController::class, 'subServicesIndex']);
+            Route::post('/{id}/sub-services', [AdminServiceController::class, 'subServicesStore']);
+            Route::patch('/{id}/sub-services/{subId}/status', [AdminServiceController::class, 'subServicesUpdateStatus']);
+            Route::delete('/{id}/sub-services/{subId}', [AdminServiceController::class, 'subServicesDestroy']);
+        });
         Route::post('/users', [\App\Http\Controllers\Api\Admin\UserManagementController::class, 'store']);
               Route::get('users', [\App\Http\Controllers\Api\Admin\UserController::class, 'index']);
         Route::get('users/{id}', [\App\Http\Controllers\Api\Admin\UserController::class, 'show']);
