@@ -214,13 +214,13 @@ class DoctorProfileController extends Controller
     {
         $user = $request->user();
 
-        // پاکسازی و تبدیل اعداد فارسی/عربی به انگلیسی در صورت نیاز
+        // پاکسازی و تبدیل اعداد فارسی/عربی به انگلیسی
         $cleanInput = function ($str) {
-            if (!$str) return $str;
+            if ($str === null) return $str;
             $persian = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
             $arabic  = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
             $num     = range(0, 9);
-            return trim(str_replace($arabic, $num, str_replace($persian, $num, (string)$str)));
+            return trim(str_replace($arabic, $num, str_replace($persian, $num, (string) $str)));
         };
 
         $request->merge([
@@ -228,26 +228,25 @@ class DoctorProfileController extends Controller
             'medical_code'  => $cleanInput($request->input('medical_code')),
         ]);
 
-        // دریافت آیدی رکورد فعلی doctor_info برای استثنا کردن در اعتبارسنجی unique
         $existingDoctor = DB::table('doctor_info')->where('user_id', $user->id)->first();
-        $doctorId = $existingDoctor ? $existingDoctor->id : null;
 
         $validator = Validator::make($request->all(), [
             'national_code' => [
                 'required',
                 'string',
                 'digits:10',
-                // Rule::unique('doctor_info', 'national_code')->ignore($doctorId),
+                // Rule::unique('doctor_info', 'national_code')->ignore($existingDoctor?->id),
             ],
             'medical_code' => [
                 'required',
                 'string',
                 'max:20',
-                // Rule::unique('doctor_info', 'medical_code')->ignore($doctorId),
+                // Rule::unique('doctor_info', 'medical_code')->ignore($existingDoctor?->id),
             ],
             'national_card_image'        => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
             'medical_council_card_image' => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
-            'clinic_license_image'       => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
+            // ⬇️ اختیاری است، فقط اگر فایل ارسال شد اعتبارسنجی شود
+            'clinic_license_image'       => 'nullable|file|mimes:jpeg,png,jpg,pdf|max:10240',
         ], [
             // ---- کد ملی ----
             'national_code.required' => 'وارد کردن کد ملی الزامی است.',
@@ -275,8 +274,7 @@ class DoctorProfileController extends Controller
             'medical_council_card_image.max'      => 'حجم فایل کارت نظام پزشکی نباید بیشتر از ۱۰ مگابایت باشد.',
             'medical_council_card_image.uploaded' => 'بارگذاری فایل کارت نظام پزشکی ناموفق بود. سقف حجم مجاز سرور را بررسی کنید.',
 
-            // ---- پروانه مطب ----
-            'clinic_license_image.required' => 'بارگذاری تصویر پروانه مطب الزامی است.',
+            // ---- پروانه مطب (اختیاری) ----
             'clinic_license_image.file'     => 'فایل پروانه مطب معتبر نیست.',
             'clinic_license_image.mimes'    => 'فرمت پروانه مطب باید jpg، jpeg، png یا pdf باشد.',
             'clinic_license_image.max'      => 'حجم فایل پروانه مطب نباید بیشتر از ۱۰ مگابایت باشد.',
@@ -290,33 +288,45 @@ class DoctorProfileController extends Controller
                 'errors'  => $validator->errors(),
             ], 422);
         }
+
         $folder = "doctor_documents/{$user->id}";
 
+        // ---- فقط اگر فایل واقعاً ارسال شده باشد ذخیره میشود ----
         $nationalCardPath   = $request->file('national_card_image')->store($folder, 'local');
         $medicalCouncilPath = $request->file('medical_council_card_image')->store($folder, 'local');
-        $clinicLicensePath  = $request->file('clinic_license_image')->store($folder, 'local');
+
+        $clinicLicensePath = $request->hasFile('clinic_license_image')
+            ? $request->file('clinic_license_image')->store($folder, 'local')
+            : ($existingDoctor->clinic_license_image ?? null); // ← حفظ مدرک قبلی
+
+        $data = [
+            'national_code'              => $request->input('national_code'),
+            'medical_code'               => $request->input('medical_code'),
+            'national_card_image'        => $nationalCardPath,
+            'medical_council_card_image' => $medicalCouncilPath,
+            'has_uploaded_documents'     => 1,
+            'document_status'            => 'pending',
+            'document_rejection_reason'  => null,
+            'updated_at'                 => now(),
+        ];
+
+        // فقط اگر فایل پروانه آپلود شده یا از قبل مقداری وجود دارد، فیلد را ست کن
+        if ($clinicLicensePath) {
+            $data['clinic_license_image'] = $clinicLicensePath;
+        }
 
         DB::table('doctor_info')->updateOrInsert(
             ['user_id' => $user->id],
-            [
-                'national_code'              => $request->input('national_code'),
-                'medical_code'               => $request->input('medical_code'),
-                'national_card_image'        => $nationalCardPath,
-                'medical_council_card_image' => $medicalCouncilPath,
-                'clinic_license_image'       => $clinicLicensePath,
-                'has_uploaded_documents'     => 1,
-                'document_status'            => 'pending',
-                'document_rejection_reason'  => null,
-                'updated_at'                 => now(),
-            ]
+            $data
         );
 
         return response()->json([
             'status'          => 200,
             'message'         => 'مدارک و اطلاعات هویتی با موفقیت بارگذاری شد و در انتظار بررسی ادمین قرار گرفت.',
-            'document_status' => 'pending'
+            'document_status' => 'pending',
         ]);
     }
+
 
     /**
      * دانلود/مشاهده امن مدارک
