@@ -63,7 +63,7 @@ class DoctorAuthController extends Controller
 
         // بررسی Rate Limit در Redis
         $redisKey = "otp:rate_limit:doctor:{$phone}";
-        $ttlSeconds = 180; // 3 دقیقه
+        $ttlSeconds = 120; // 3 دقیقه
 
         $lockAcquired = Redis::set($redisKey, 1, 'EX', $ttlSeconds, 'NX');
 
@@ -71,7 +71,7 @@ class DoctorAuthController extends Controller
             $remainingTtl = Redis::ttl($redisKey);
             return response()->json([
                 'success' => false,
-                'message' => 'محدودیت در ارسال کد؛ لطفا کمی صبر کنید.',
+                'message' => "محدودیت در ارسال کد؛ لطفا {$remainingTtl} صبر کنید.",
                 'next_allowed_in_seconds' => $remainingTtl,
             ], 429);
         }
