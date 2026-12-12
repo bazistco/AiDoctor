@@ -54,7 +54,7 @@ class DoctorAuthController extends Controller
             if ($user->role === 'doctor') {
                 // پزشک قبلی است و به فرم ورود هدایت می‌شود
                 $isNew = false;
-            } elseif ($user->role === 'user') {
+            } elseif ($user->role === 'patient') {
                 // کاربر عادی است و برای ارتقا به پزشک باید فرم اطلاعات تکمیلی را پر کند
                 $isNew = true;
             } else {
