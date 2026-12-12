@@ -70,6 +70,11 @@ class MedicationCronController extends Controller
         }
 
         if ($candidates->isEmpty()) {
+            BaleErrorLogger::log('sendReminders', 'info', [
+                'status'       => true,
+                'message'      => 'No candidate medications at this minute.',
+                'current_time' => $now->format('H:i'),
+            ]);
             return response()->json([
                 'status'       => true,
                 'message'      => 'No candidate medications at this minute.',
@@ -114,6 +119,11 @@ class MedicationCronController extends Controller
         }
 
         if ($unsentMedications->isEmpty()) {
+            BaleErrorLogger::log('sendReminders', 'info', [
+                'status'       => true,
+                'message'      => 'All due reminders for this minute were already sent.',
+                'current_time' => $now->format('H:i'),
+            ]);
             return response()->json([
                 'status'       => true,
                 'message'      => 'All due reminders for this minute were already sent.',
