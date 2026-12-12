@@ -114,4 +114,83 @@ class BaleErrorLogger
         // محدودیت طول پیام در API بله (4096 کاراکتر)
         return Str::limit(implode("\n", $lines), 3900);
     }
+    /**
+     * ارسال یک پیام لاگ (غیرخطا) به کانال بله
+     *
+     * @param string $message متن پیام
+     * @param string $level یکی از: info, warning, notice, debug, critical
+     * @param array<string, mixed> $context دادههای اضافی که به انتهای پیام اضافه میشود
+     */
+    public static function log(string $message, string $level = 'info', array $context = []): bool
+    {
+        if (! config('services.bale.enabled')) {
+            Log::warning('BaleErrorLogger: ارسال غیرفعال است (services.bale.enabled = false)');
+            return false;
+        }
+
+        $icon = match ($level) {
+            'critical' => '🔥',
+            'warning'  => '⚠️',
+            'debug'    => '🐞',
+            default    => 'ℹ️',
+        };
+
+        $lines = [
+            "{$icon} لاگ | " . config('app.name') . ' (' . app()->environment() . ')',
+            '🕒 زمان: ' . now()->format('Y-m-d H:i:s'),
+            '📊 سطح: ' . $level,
+            '💬 پیام: ' . $message,
+        ];
+
+        foreach ($context as $key => $value) {
+            if (is_array($value) || is_object($value)) {
+                $value = json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
+            $lines[] = "• {$key}: {$value}";
+        }
+
+        return self::send(Str::limit(implode("\n", $lines), 3900));
+    }
+
+    /**
+     * هستهٔ ارسال متن خام به بله. برای report و log مشترک است.
+     */
+    protected static function send(string $text): bool
+    {
+        $token  = config('services.bale.token');
+        $chatId = config('services.bale.channel_id');
+
+        if (! $token || ! $chatId) {
+            Log::warning('BaleErrorLogger: توکن یا شناسه کانال تنظیم نشده است', [
+                'has_token' => ! empty($token),
+                'chat_id'   => $chatId,
+            ]);
+            return false;
+        }
+
+        try {
+            $response = Http::timeout(5)
+                ->connectTimeout(3)
+                ->post("https://tapi.bale.ai/bot{$token}/sendMessage", [
+                    'chat_id' => $chatId,
+                    'text'    => $text,
+                ]);
+
+            if ($response->failed()) {
+                Log::error('BaleErrorLogger: خطا در پاسخ API بله', [
+                    'status' => $response->status(),
+                    'body'   => $response->body(),
+                ]);
+                return false;
+            }
+
+            return true;
+        } catch (Throwable $baleException) {
+            Log::error('BaleErrorLogger: خطا در اتصال به بله', [
+                'message' => $baleException->getMessage(),
+            ]);
+            return false;
+        }
+    }
+
 }

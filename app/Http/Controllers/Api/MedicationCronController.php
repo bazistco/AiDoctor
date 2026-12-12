@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BaleErrorLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,9 @@ class MedicationCronController extends Controller
 {
     public function sendReminders(Request $request)
     {
+        BaleErrorLogger::log('sendReminders', 'info', [
+            'request' => $request->all(),
+        ]);
         if ($request->query('secret') !== config('app.cron_secret', 'sosmost666')) {
             return response()->json(['message' => 'Unauthorized'], 401);
         }
@@ -184,6 +188,14 @@ class MedicationCronController extends Controller
             }
         }
 
+        BaleErrorLogger::log('sendReminders', 'info', [
+            'status'           => true,
+            'message'          => 'Reminders processed successfully.',
+            'current_time'     => $now->format('H:i'),
+            'owners_notified'  => $ownersNotified,
+            'viewers_notified' => $viewersNotified,
+            'total_notified'   => $ownersNotified + $viewersNotified,
+        ]);
         return response()->json([
             'status'           => true,
             'message'          => 'Reminders processed successfully.',

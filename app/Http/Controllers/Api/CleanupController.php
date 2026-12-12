@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BaleErrorLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
@@ -15,6 +16,9 @@ class CleanupController extends Controller
      */
     public function releaseExpiredSlots(Request $request)
     {
+        BaleErrorLogger::log('releaseExpiredSlots', 'info', [
+            'request' => $request->all(),
+        ]);
         // یک لایه امنیتی ساده: چک کردن توکن در هدر یا پارامتر برای جلوگیری از سوءاستفاده
         // در فایل .env مقدار CRON_SECRET_TOKEN=your_secure_random_string را تنظیم کنید
         $secretToken = env('CRON_SECRET_TOKEN', 'sosmost666');
@@ -70,6 +74,9 @@ class CleanupController extends Controller
 
             Log::info("Cron Cleanup: Processed {$processedCount} slots, Released {$releasedCount} slots.");
 
+            BaleErrorLogger::log('Cron Cleanup: Processed پرداخت کاربر تأیید شد', 'info', [
+                'count' => $processedCount,
+            ]);
             return response()->json([
                 'success'   => true,
                 'message'   => 'پاکسازی با موفقیت انجام شد.',
