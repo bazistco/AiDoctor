@@ -33,9 +33,9 @@ class CheckApiRateLimit
 
 // تعیین محدودیت روزانه: بدون پلن = 3، پایه = 10، حرفه‌ای = 20، پریمیوم = 30
         $dailyLimit = match ($planSlug) {
-            'basic'   => 5,
-            'pro'     => 5,
-            'premium' => 8,
+            'basic'   => 2,
+            'pro'     => 6,
+            'premium' => 9,
             default   => 1, // کاربرانی که هیچ پلن فعالی ندارند
         };
 
