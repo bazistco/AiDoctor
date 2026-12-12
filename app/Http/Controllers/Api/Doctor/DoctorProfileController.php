@@ -10,6 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 class DoctorProfileController extends Controller
 {
@@ -230,33 +231,64 @@ class DoctorProfileController extends Controller
         $existingDoctor = DB::table('doctor_info')->where('user_id', $user->id)->first();
         $doctorId = $existingDoctor ? $existingDoctor->id : null;
 
-        $request->validate([
+        $validator = Validator::make($request->all(), [
             'national_code' => [
                 'required',
                 'string',
-                'digits:10', // اعتبارسنجی ۱۰ رقمی بودن کد ملی
-//                Rule::unique('doctor_info', 'national_code')->ignore($doctorId),
+                'digits:10',
+                // Rule::unique('doctor_info', 'national_code')->ignore($doctorId),
             ],
             'medical_code' => [
                 'required',
                 'string',
                 'max:20',
-//                Rule::unique('doctor_info', 'medical_code')->ignore($doctorId),
+                // Rule::unique('doctor_info', 'medical_code')->ignore($doctorId),
             ],
             'national_card_image'        => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
             'medical_council_card_image' => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
             'clinic_license_image'       => 'required|file|mimes:jpeg,png,jpg,pdf|max:10240',
         ], [
+            // ---- کد ملی ----
             'national_code.required' => 'وارد کردن کد ملی الزامی است.',
-            'national_code.digits'   => 'کد ملی باید دقیقاً ۱۰ رقم باشد.',
+            'national_code.string'   => 'کد ملی باید به صورت متن وارد شود.',
+            'national_code.digits'   => 'کد ملی باید دقیقاً ۱۰ رقم و بدون حرف یا فاصله باشد.',
             'national_code.unique'   => 'این کد ملی قبلاً در سامانه ثبت شده است.',
-            'medical_code.required'  => 'وارد کردن شماره نظام پزشکی الزامی است.',
-            'medical_code.unique'    => 'این شماره نظام پزشکی قبلاً در سامانه ثبت شده است.',
-            'national_card_image.max' => 'حجم فایل کارت ملی نباید بیشتر از ۱۰ مگابایت باشد.',
-            'medical_council_card_image.max' => 'حجم فایل کارت نظام پزشکی نباید بیشتر از ۱۰ مگابایت باشد.',
-            'clinic_license_image.max' => 'حجم فایل پروانه مطب نباید بیشتر از ۱۰ مگابایت باشد.',
+
+            // ---- شماره نظام پزشکی ----
+            'medical_code.required' => 'وارد کردن شماره نظام پزشکی الزامی است.',
+            'medical_code.string'   => 'شماره نظام پزشکی باید به صورت متن وارد شود.',
+            'medical_code.max'      => 'شماره نظام پزشکی نباید بیشتر از ۲۰ کاراکتر باشد.',
+            'medical_code.unique'   => 'این شماره نظام پزشکی قبلاً در سامانه ثبت شده است.',
+
+            // ---- کارت ملی ----
+            'national_card_image.required' => 'بارگذاری تصویر کارت ملی الزامی است.',
+            'national_card_image.file'     => 'فایل کارت ملی معتبر نیست.',
+            'national_card_image.mimes'    => 'فرمت کارت ملی باید jpg، jpeg، png یا pdf باشد.',
+            'national_card_image.max'      => 'حجم فایل کارت ملی نباید بیشتر از ۱۰ مگابایت باشد.',
+            'national_card_image.uploaded' => 'بارگذاری فایل کارت ملی ناموفق بود. سقف حجم مجاز سرور را بررسی کنید.',
+
+            // ---- کارت نظام پزشکی ----
+            'medical_council_card_image.required' => 'بارگذاری تصویر کارت نظام پزشکی الزامی است.',
+            'medical_council_card_image.file'     => 'فایل کارت نظام پزشکی معتبر نیست.',
+            'medical_council_card_image.mimes'    => 'فرمت کارت نظام پزشکی باید jpg، jpeg، png یا pdf باشد.',
+            'medical_council_card_image.max'      => 'حجم فایل کارت نظام پزشکی نباید بیشتر از ۱۰ مگابایت باشد.',
+            'medical_council_card_image.uploaded' => 'بارگذاری فایل کارت نظام پزشکی ناموفق بود. سقف حجم مجاز سرور را بررسی کنید.',
+
+            // ---- پروانه مطب ----
+            'clinic_license_image.required' => 'بارگذاری تصویر پروانه مطب الزامی است.',
+            'clinic_license_image.file'     => 'فایل پروانه مطب معتبر نیست.',
+            'clinic_license_image.mimes'    => 'فرمت پروانه مطب باید jpg، jpeg، png یا pdf باشد.',
+            'clinic_license_image.max'      => 'حجم فایل پروانه مطب نباید بیشتر از ۱۰ مگابایت باشد.',
+            'clinic_license_image.uploaded' => 'بارگذاری فایل پروانه مطب ناموفق بود. سقف حجم مجاز سرور را بررسی کنید.',
         ]);
 
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => false,
+                'message' => collect($validator->errors()->all())->first() ?? 'اطلاعات ارسالی معتبر نیست.',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
         $folder = "doctor_documents/{$user->id}";
 
         $nationalCardPath   = $request->file('national_card_image')->store($folder, 'local');
