@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api\Doctor;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Services\FinnotechService; // کلاس فرضی شما برای استعلام شاهکار
+use App\Services\FinnotechService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -39,18 +39,11 @@ class DoctorAuthController extends Controller
             ], 422);
         }
 
-        // بررسی وضعیت کاربر (پزشک بودن)
         $user = User::where('phone', $phone)->first();
         $isNew = true;
 
         if ($user) {
-            if ($user->role !== 'doctor') {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'این شماره موبایل متعلق به پزشک نیست.'
-                ], 403);
-            }
-
+            // اگر غیرفعال باشد اجازه ادامه ندارد
             if ((int)$user->status !== 1) {
                 return response()->json([
                     'success' => false,
@@ -58,12 +51,24 @@ class DoctorAuthController extends Controller
                 ], 403);
             }
 
-            $isNew = false;
+            if ($user->role === 'doctor') {
+                // پزشک قبلی است و به فرم ورود هدایت می‌شود
+                $isNew = false;
+            } elseif ($user->role === 'user') {
+                // کاربر عادی است و برای ارتقا به پزشک باید فرم اطلاعات تکمیلی را پر کند
+                $isNew = true;
+            } else {
+                // نقش‌های دیگر مانند ادمین یا منشی
+                return response()->json([
+                    'success' => false,
+                    'message' => 'امکان ورود با این نقش وجود ندارد.'
+                ], 403);
+            }
         }
 
         // بررسی Rate Limit در Redis
         $redisKey = "otp:rate_limit:doctor:{$phone}";
-        $ttlSeconds = 120; // 3 دقیقه
+        $ttlSeconds = 120; // 2 دقیقه
 
         $lockAcquired = Redis::set($redisKey, 1, 'EX', $ttlSeconds, 'NX');
 
@@ -71,7 +76,7 @@ class DoctorAuthController extends Controller
             $remainingTtl = Redis::ttl($redisKey);
             return response()->json([
                 'success' => false,
-                'message' => "محدودیت در ارسال کد؛ لطفا {$remainingTtl} صبر کنید.",
+                'message' => "محدودیت در ارسال کد؛ لطفا {$remainingTtl} ثانیه صبر کنید.",
                 'next_allowed_in_seconds' => $remainingTtl,
             ], 429);
         }
@@ -84,7 +89,6 @@ class DoctorAuthController extends Controller
             $k = new KavenegarApi(env('KAVENEGAR_API_KEY'));
             $k->VerifyLookup($phone, $code, "", "", 'medira-verify', 'sms');
         } catch (\Exception $e) {
-            // آزاد کردن Redis در صورت خطای پیامک برای تلاش مجدد
             Redis::del($redisKey);
             return response()->json([
                 'success' => false,
@@ -104,14 +108,13 @@ class DoctorAuthController extends Controller
             'message' => 'کد تایید با موفقیت ارسال شد.',
             'data'    => [
                 'is_new' => $isNew,
-                // برای تست در محیط لوکال، در حالت پروداکشن حذف شود:
                 'otp'    => app()->environment('local') ? $code : null
             ]
         ]);
     }
 
     /**
-     * مرحله دوم و سوم: بررسی کد OTP، استعلام شاهکار، ثبت نام و لاگین
+     * مرحله دوم و سوم: بررسی کد OTP، استعلام شاهکار، ثبت نام/ارتقا و لاگین
      */
     public function verifyAndLogin(Request $request)
     {
@@ -124,7 +127,6 @@ class DoctorAuthController extends Controller
                 'mobile'        => ['required', 'string', 'regex:/^09[0-9]{9}$/'],
                 'otp'           => ['required', 'numeric', 'digits:4'],
                 'is_new'        => ['required', 'boolean'],
-                // فیلدهای ثبت‌نام فقط زمانی اجباری‌اند که کاربر جدید باشد
                 'national_code' => ['required_if:is_new,true', 'nullable', 'digits:10'],
                 'firstName'     => ['required_if:is_new,true', 'nullable', 'string', 'max:255'],
                 'lastName'      => ['required_if:is_new,true', 'nullable', 'string', 'max:255'],
@@ -156,7 +158,7 @@ class DoctorAuthController extends Controller
             ], 401);
         }
 
-        // بررسی انقضای کد (۲ دقیقه)
+        // انقضای کد (5 دقیقه)
         $expiresAt = Carbon::parse($otpRecord->created_at)->addMinutes(5);
         if (Carbon::now()->greaterThan($expiresAt)) {
             DB::table('otp_codes')->where('id', $otpRecord->id)->delete();
@@ -169,19 +171,17 @@ class DoctorAuthController extends Controller
         $isNew = $request->boolean('is_new');
 
         if ($isNew) {
-            // -- روال ثبت‌نام پزشک جدید --
-
             // ۱. استعلام شاهکار
             $shahkarResult = FinnotechService::verifyShahkar($phone, $request->national_code);
 
-                if (false ||empty($shahkarResult['success']) || empty($shahkarResult['isValid'])) {
+            if (empty($shahkarResult['success']) || empty($shahkarResult['isValid'])) {
                 return response()->json([
                     'success' => false,
-                    'message' =>  'عدم انطباق شماره موبایل و کد ملی',
+                    'message' => 'عدم انطباق شماره موبایل و کد ملی',
                 ], 400);
             }
 
-            // ۲. اعتبارسنجی استان و شهر (محدود به خراسان رضوی و مشهد)
+            // ۲. اعتبارسنجی استان و شهر
             $province = DB::table('provinces')->where('name', $request->province)->first();
             $city = DB::table('cities')
                 ->where('name', $request->city)
@@ -199,57 +199,80 @@ class DoctorAuthController extends Controller
             try {
                 $fullName = trim($request->firstName . ' ' . $request->lastName);
 
-                // ایجاد کاربر
-                $userId = DB::table('users')->insertGetId([
+                // بررسی می‌کنیم که آیا رکورد کاربر از قبل موجود است یا خیر
+                $existingUser = User::where('phone', $phone)->first();
 
-                    'name'        => $fullName,
-                    'phone'       => $phone,
-                    'national_code'=> $request->national_code,
-                    'password'    => Hash::make($phone), // پسورد پیش‌فرض
-                    'role'        => 'doctor',
-                    'status'      => 1,
-                    'is_verify'   => 0, // تایید موبایل انجام شده
-                    'province_id' => $province->id,
-                    'city_id'     => $city->id,
-                    'created_at'  => now(),
-                    'updated_at'  => now(),
-                ]);
+                if ($existingUser) {
+                    $userId = $existingUser->id;
 
-                // ایجاد پروفایل پایه
-                DB::table('user_profiles')->insert([
-                    'user_id'    => $userId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                    // به‌روزرسانی مشخصات و تبدیل نقش کاربر به doctor
+                    $existingUser->update([
+                        'name'          => $fullName,
+                        'national_code' => $request->national_code,
+                        'role'          => 'doctor',
+                        'province_id'   => $province->id,
+                        'city_id'       => $city->id,
+                        'status'        => 1,
+                    ]);
+                } else {
+                    // ایجاد کاربر جدید
+                    $userId = DB::table('users')->insertGetId([
+                        'name'          => $fullName,
+                        'phone'         => $phone,
+                        'national_code' => $request->national_code,
+                        'password'      => Hash::make($phone),
+                        'role'          => 'doctor',
+                        'status'        => 1,
+                        'is_verify'     => 1,
+                        'province_id'   => $province->id,
+                        'city_id'       => $city->id,
+                        'created_at'    => now(),
+                        'updated_at'    => now(),
+                    ]);
+                }
 
-                // ایجاد کیف پول
-                DB::table('wallets')->insert([
-                    'user_id'    => $userId,
-                    'balance'    => 0,
-                    'version'    => 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+                // ثبت یا عدم تکرار در user_profiles
+                $hasProfile = DB::table('user_profiles')->where('user_id', $userId)->exists();
+                if (!$hasProfile) {
+                    DB::table('user_profiles')->insert([
+                        'user_id'    => $userId,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
 
-                // ثبت اطلاعات تخصصی پزشک همراه با کد ملی تایید شده شاهکار
-                DB::table('doctor_info')->insert([
-                    'user_id'                   => $userId,
-                    'name'                      => $fullName,
-                    'specialty_id'              => $request->specialty_id,
-                    'national_code'             => $request->national_code,
-                    'is_national_code_verified' => 1,
-                    'visit_price'               => 7000000,
-                    'province'                  => $request->province,
-                    'city'                      => $request->city,
-                    'is_vip'                    => 0,
-                    'rating'                    => 0.0,
-                    'image_url'                 => null,
-                    'created_at'                => now(),
-                    'updated_at'                => now(),
-                ]);
+                // ثبت یا عدم تکرار در wallets
+                $hasWallet = DB::table('wallets')->where('user_id', $userId)->exists();
+                if (!$hasWallet) {
+                    DB::table('wallets')->insert([
+                        'user_id'    => $userId,
+                        'balance'    => 0,
+                        'version'    => 0,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                // ثبت یا آپدیت اطلاعات تخصصی در doctor_info
+                DB::table('doctor_info')->updateOrInsert(
+                    ['user_id' => $userId],
+                    [
+                        'name'                      => $fullName,
+                        'specialty_id'              => $request->specialty_id,
+                        'national_code'             => $request->national_code,
+                        'is_national_code_verified' => 1,
+                        'visit_price'               => 7000000,
+                        'province'                  => $request->province,
+                        'city'                      => $request->city,
+                        'is_vip'                    => 0,
+                        'rating'                    => 0.0,
+                        'image_url'                 => null,
+                        'updated_at'                => now(),
+                        'created_at'                => now(),
+                    ]
+                );
 
                 DB::commit();
-
                 $user = User::find($userId);
 
             } catch (\Exception $e) {
@@ -260,7 +283,7 @@ class DoctorAuthController extends Controller
                 ], 500);
             }
         } else {
-            // -- روال ورود پزشک فعلی --
+            // ورود پزشک از قبل ثبت‌شده
             $user = User::where('phone', $phone)->first();
 
             if (!$user || $user->role !== 'doctor' || (int)$user->status !== 1) {
@@ -271,28 +294,21 @@ class DoctorAuthController extends Controller
             }
         }
 
-        // حذف OTP پس از استفاده موفق
+        // حذف کد تایید
         DB::table('otp_codes')->where('id', $otpRecord->id)->delete();
 
-        // ایجاد توکن برای پزشک
+        // ایجاد توکن
         $token = $user->createToken('doctor-token', ['doctor'])->plainTextToken;
 
+        // پیامک خوش‌آمدگویی برای ثبت‌نام یا ارتقای جدید
         if ($isNew) {
             try {
-                // جداسازی بر اساس فاصله و حذف فاصله‌های اضافی
-                $parts = preg_split('/\s+/u', trim($fullName), -1, PREG_SPLIT_NO_EMPTY);
-
+                $parts = preg_split('/\s+/u', trim($user->name ?? ''), -1, PREG_SPLIT_NO_EMPTY);
                 $firstName = $parts[0] ?? 'پزشک';
-
-                // حذف بخش اول برای بدست آوردن فامیلی
                 array_shift($parts);
-
-                // چسباندن بخش‌های فامیلی بدون هیچ‌گونه جداکننده، خط تیره یا فاصله
                 $lastName = !empty($parts) ? trim(implode('', $parts)) : 'گرامی';
 
                 $k = new KavenegarApi(env('KAVENEGAR_API_KEY'));
-
-                // ارسال توکن ۱ (نام) و توکن ۲ (فامیلی) کاملاً تریم‌شده و بدون علامت
                 $k->VerifyLookup(
                     $phone,
                     $firstName,
@@ -302,24 +318,20 @@ class DoctorAuthController extends Controller
                     'sms'
                 );
             } catch (\Exception $e) {
-                Log::error("Kavenegar SMS Error for User {$fullName}: " . $e->getMessage());
+                Log::error("Kavenegar SMS Error for User {$user->name}: " . $e->getMessage());
             }
         }
-
 
         return response()->json([
             'success' => true,
             'message' => $isNew ? 'ثبت‌نام و ورود با موفقیت انجام شد.' : 'ورود موفقیت‌آمیز بود.',
             'data'    => [
                 'user'         => $user,
-                'access_token' => $token, // مطابق نامی که در AuthController اصلی دادید
+                'access_token' => $token,
             ],
         ]);
     }
 
-    /**
-     * تبدیل اعداد فارسی و عربی به انگلیسی
-     */
     private function convertPersianToEnglish($string)
     {
         if (is_null($string)) {
