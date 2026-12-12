@@ -324,41 +324,70 @@ class PaymentService
                     ->lockForUpdate()
                     ->first();
 
-                // اگر اسلات وجود ندارد یا قبلاً رزرو قطعی (booked) شده است
-                if (! $slot || $slot->status === 'booked') {
-                    $errorMessage = 'نوبت انتخابی قبلاً رزرو شده است و امکان تکمیل پرداخت وجود ندارد.';
+                $failure = match (true) {
+                    ! $slot => [
+                        'error_code' => 'slot_not_found',
+                        'log_event'  => 'verify_aborted_slot_not_found',
+                        'log_msg'    => '[PaymentService] Verify aborted: slot not found',
+                        'message'    => 'نوبت انتخابی یافت نشد یا حذف شده است و امکان تکمیل پرداخت وجود ندارد.',
+                    ],
+                    $slot->status === 'booked' => [
+                        'error_code' => 'slot_already_booked',
+                        'log_event'  => 'verify_aborted_slot_already_booked',
+                        'log_msg'    => '[PaymentService] Verify aborted: slot already booked',
+                        'message'    => 'نوبت انتخابی قبلاً رزرو شده است و امکان تکمیل پرداخت وجود ندارد.',
+                    ],
+                    $slot->patient_id === null || (int) $slot->patient_id !== (int) $order->user_id => [
+                        'error_code' => 'slot_ownership_mismatch',
+                        'log_event'  => 'verify_aborted_slot_ownership_mismatch',
+                        'log_msg'    => '[PaymentService] Verify aborted: slot reserved by another user or reservation expired',
+                        'message'    => 'مهلت نگهداری نوبت به پایان رسیده یا این نوبت توسط کاربر دیگری رزرو شده است و امکان تکمیل پرداخت وجود ندارد.',
+                    ],
+                    default => null,
+                };
 
-                    // لغو پرداخت
-                    $this->markFailed($paymentId, $errorMessage);
+                if ($failure !== null) {
+                    // ۱. ثبت خطای پرداخت با پیام اختصاصی
+                    $this->markFailed($paymentId, $failure['message']);
 
-                    // لغو سفارش
+                    // ۲. لغو سفارش
                     DB::table('orders')
                         ->where('id', $order->id)
                         ->where('status', OrderService::STATUS_PENDING)
                         ->update([
-                            'status'      => OrderService::STATUS_FAILED,
+                            'status'       => OrderService::STATUS_FAILED,
                             'cancelled_at' => now(),
-                            'updated_at'  => now(),
+                            'updated_at'   => now(),
                         ]);
 
-                    // پاکسازی قفل ردیس
-                    Redis::del("slot:reservation:{$slotId}");
+                    // ۳. پاکسازی قفل ردیس (نکته مهم پایین را درباره این خط بخوانید)
+                    if ($slot && (int) $slot->patient_id === (int) $order->user_id) {
+                        Redis::del("slot:reservation:{$slotId}");
+                    }
 
-                    $this->logGateway($paymentId, 'verify_aborted_slot_already_booked', $payload, [
-                        'slot_id'     => $slotId,
-                        'slot_status' => $slot?->status ?? 'not_found',
+                    // ۴. ثبت لاگ درگاه با عنوان اختصاصی
+                    $this->logGateway($paymentId, $failure['log_event'], $payload, [
+                        'slot_id'          => $slotId,
+                        'slot_status'      => $slot?->status ?? 'not_found',
+                        'slot_patient_id'  => $slot?->patient_id,
+                        'order_user_id'    => $order->user_id,
                     ]);
 
-                    Log::warning('[PaymentService] Verify aborted: slot already booked', [
-                        'payment_id' => $paymentId,
-                        'order_id'   => $order->id,
-                        'slot_id'    => $slotId,
+                    // ۵. ثبت لاگ سیستمی با جزئیات دقیق علت رد شدن
+                    Log::warning($failure['log_msg'], [
+                        'payment_id'      => $paymentId,
+                        'order_id'        => $order->id,
+                        'slot_id'         => $slotId,
+                        'slot_status'     => $slot?->status,
+                        'slot_patient_id' => $slot?->patient_id,
+                        'order_user_id'   => $order->user_id,
                     ]);
 
-                    DB::commit(); // تغییر وضعیت سفارش به لغو شده را قطعی می‌کنیم
+                    DB::commit(); // قطعی کردن تغییر وضعیت پرداخت و سفارش به ناموفق
                     return [
                         'success'    => false,
-                        'error'      => 'slot_already_booked',
+                        'error'      => $failure['error_code'],
+                        'message'    => $failure['message'], // اضافه شده برای نمایش راحت‌تر در کنترلر/فرانت
                         'payment_id' => $paymentId,
                     ];
                 }
@@ -771,7 +800,6 @@ class PaymentService
                     'order_id'  => $order->id,
                 ]);
             }
-            // 9. قطعی کردن خرید پلن کاربر
             if ((int) $order->reason_id === 9 && !empty($order->reason_ref)) {
                 $historyId = (int) $order->reason_ref;
 
