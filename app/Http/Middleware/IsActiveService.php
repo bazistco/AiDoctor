@@ -19,7 +19,7 @@ class IsActiveService
         if (isset($this->roles[$serviceKey]) && $this->roles[$serviceKey] === 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'این سرویس در حال حاضر غیرفعال است یا وجود ندارد.'
+                'message' => 'این سرویس در حال حاضر غیرفعال است'
             ], 403);
         }
 
