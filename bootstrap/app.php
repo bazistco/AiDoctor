@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.rate.limit' => \App\Http\Middleware\CheckApiRateLimit::class,
             'api.check.admin' => \App\Http\Middleware\CheckApiAdmin::class,
             'role'      => \App\Http\Middleware\CheckRole::class,
+            'is_service_active'      => \App\Http\Middleware\IsActiveService::class,
             'ownership' => \App\Http\Middleware\CheckOwnership::class,
             'user.active' => CheckUserActive::class,
             'doctor_secretary' => \App\Http\Middleware\EnsureDoctorSecretary::class,
