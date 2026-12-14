@@ -100,7 +100,7 @@ class HomeController extends Controller
                     $suggestedDoctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
                 }
                 else{
-                    $suggestedDoctor = 'https://app.mediraai.com/doc-Photoroom.png';
+                    $suggestedDoctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
                 }
                 $suggestedDoctor->rating = 4.8;
             }
