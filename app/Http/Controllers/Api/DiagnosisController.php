@@ -1896,6 +1896,24 @@ class DiagnosisController extends Controller
                 })->values();
             });
 
+            $reviews = DB::table('reviews')
+                ->join('users', 'reviews.user_id', '=', 'users.id')
+                ->where('reviews.provider_id', $doctorId)
+                ->select('reviews.id', 'users.name as user_name', 'reviews.rating', 'reviews.comment', 'reviews.created_at', 'reviews.recommendation')
+                ->orderBy('reviews.created_at', 'desc')
+                ->limit(50)
+                ->get()
+                ->map(function ($review) {
+                    return [
+                        'id' => $review->id,
+                        'user_name' => $review->user_name,
+                        'rating' => $review->rating,
+                        'comment' => $review->comment,
+                        'created_at' => $review->created_at,
+                        'is_recommended' => $review->recommendation ?? false
+                    ];
+                })->toArray();
+
             $stats = [
                 'total_slots'    => $availableSlots->count(),
                 'available_days' => $slotsByDate->count(),
@@ -1918,6 +1936,7 @@ class DiagnosisController extends Controller
                         'address'=>$doctor->address,
                         'tags' => $tags
                     ],
+                    'reviews' => $reviews ?? [],
                     'available_slots' => $slotsByDate,
                     'stats'           => $stats
                 ]
