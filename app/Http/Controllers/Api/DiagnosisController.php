@@ -1770,10 +1770,10 @@ class DiagnosisController extends Controller
                 }else{
                     if ($doctor->gender == 1)
                     {
-                        $doctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                        $doctor->image_url = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
                     }
                     else{
-                        $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
+                        $doctor->image_url = 'https://app.mediraai.com/doc-Photoroom.png';
                     }
                 }
 
@@ -1781,10 +1781,10 @@ class DiagnosisController extends Controller
             else{
                 if ($doctor->gender == 1)
                 {
-                    $doctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                    $doctor->image_url = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
                 }
                 else{
-                    $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
+                    $doctor->image_url = 'https://app.mediraai.com/doc-Photoroom.png';
                 }
             }
 
