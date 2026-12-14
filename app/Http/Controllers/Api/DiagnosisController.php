@@ -1909,7 +1909,7 @@ class DiagnosisController extends Controller
                         'user_name' => $review->user_name,
                         'rating' => $review->rating,
                         'comment' => $review->comment,
-                        'created_at' => verta($review->created_at)->toDateString(),
+                        'created_at' => verta($review->created_at)->format('Y/m/d H:i:s'),
                         'is_recommended' => $review->recommendation ?? false
                     ];
                 })->toArray();
