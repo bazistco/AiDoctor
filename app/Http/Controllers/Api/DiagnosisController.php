@@ -1531,7 +1531,8 @@ class DiagnosisController extends Controller
         }
 
         $query->orderByDesc('doctor_info.is_vip')
-            ->orderByDesc('doctor_info.rating');
+            ->orderByDesc('doctor_info.rating')
+        ->orderBy('users.id','asc');
 
         // صفحه‌بندی: ۲۵ پزشک در هر صفحه
         $doctorsPaginator = $query->paginate(35)->appends($request->query());
@@ -1666,8 +1667,13 @@ class DiagnosisController extends Controller
 
             }
             else{
-                $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
-
+                if ($doctor->gender == 1)
+                {
+                    $doctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                }
+                else{
+                    $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
+                }
             }
             $doctor->tags = isset($tags[$doctor->id]) ? $tags[$doctor->id]->pluck('name')->values()->toArray() : [];
             $doctor->matched_keywords = !empty($doctor->matched_keywords_raw) ? explode('|||', $doctor->matched_keywords_raw) : [];
@@ -1739,7 +1745,7 @@ class DiagnosisController extends Controller
                     'doctor_info.rating', 'doctor_info.visit_count', 'doctor_info.image_url',
                     'doctor_info.is_vip', 'doctor_info.bio', 'doctor_info.lat', 'doctor_info.lng',
                     'doctor_info.appointments', 'doctor_info.medical_code', 'doctor_info.rank',
-                    'doctor_info.reviews', 'doctor_info.recommendation', 'doctor_info.city', 'doctor_info.province'
+                    'doctor_info.reviews', 'doctor_info.recommendation', 'doctor_info.city', 'doctor_info.province','doctor_info.is_avatar_verified'
                 )
                 ->first();
 
@@ -1759,7 +1765,27 @@ class DiagnosisController extends Controller
                 $city='-';
             }
             if (!empty($doctor->image_url)) {
-                $doctor->image_url = asset('storage/' . $doctor->image_url);
+                if ($doctor->is_avatar_verified == 1){
+                    $doctor->image_url = asset('storage/' . $doctor->image_url);
+                }else{
+                    if ($doctor->gender == 1)
+                    {
+                        $doctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                    }
+                    else{
+                        $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
+                    }
+                }
+
+            }
+            else{
+                if ($doctor->gender == 1)
+                {
+                    $doctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                }
+                else{
+                    $doctor->image = 'https://app.mediraai.com/doc-Photoroom.png';
+                }
             }
 
             // دریافت تگ‌های دکتر

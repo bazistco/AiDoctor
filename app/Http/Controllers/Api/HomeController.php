@@ -86,6 +86,7 @@ class HomeController extends Controller
                 ->where('users.status', 1)
                 ->select(
                     'users.id',
+                    'users.gender',
                     'users.name',
                     'specialties.name as specialty',
                     'doctor_info.image_url as image'
@@ -94,7 +95,13 @@ class HomeController extends Controller
                 ->first();
 
             if ($suggestedDoctor) {
-                $suggestedDoctor->image = '/doc-Photoroom.png';
+                if ($suggestedDoctor->gender == 1)
+                {
+                    $suggestedDoctor->image = 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png';
+                }
+                else{
+                    $suggestedDoctor = 'https://app.mediraai.com/doc-Photoroom.png';
+                }
                 $suggestedDoctor->rating = 4.8;
             }
 
