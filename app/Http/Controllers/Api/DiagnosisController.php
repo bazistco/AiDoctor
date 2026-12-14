@@ -1532,7 +1532,7 @@ class DiagnosisController extends Controller
 
         $query->orderByDesc('doctor_info.is_vip')
             ->orderByDesc('doctor_info.rating')
-        ->orderBy('users.id','asc');
+        ->orderBy('doctor_info.id','asc');
 
         // صفحه‌بندی: ۲۵ پزشک در هر صفحه
         $doctorsPaginator = $query->paginate(35)->appends($request->query());
