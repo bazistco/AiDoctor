@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Owner\Beauty;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\BaleErrorLogger;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -129,6 +130,7 @@ class BeautyAuthController extends Controller
             $k->VerifyLookup($phone, $code, "", "", 'medira-verify', 'sms');
         } catch (\Exception $e) {
             Redis::del($redisKey);
+            BaleErrorLogger::log($e->getMessage(),'info',['code'=>$e->getCode(),'line'=>$e->getLine(),'file'=>$e->getFile(),'trace'=>$e->getTraceAsString()]);
             return response()->json([
                 'success' => false,
                 'message' => 'خطا در ارتباط با سرویس پیامک.',
