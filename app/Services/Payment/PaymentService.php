@@ -793,6 +793,7 @@ class PaymentService
                 DB::table('doctor_info')->where('user_id', $order->user_id)->update([
                     'has_paid_subscription' => 1,
                     'updated_at' => now(),
+                    'paid_subscription_at'=>now()
                 ]);
 
                 Log::info('[PaymentService] Doctor subscription fee paid successfully', [
@@ -857,6 +858,21 @@ class PaymentService
                 Log::info('[PaymentService] Beauty request paid successfully', [
                     'beauty_request_id' => $beautyRequestId,
                     'order_id'          => $order->id,
+                ]);
+            }
+            if ($order->reason_id === 11) {
+                DB::table('beauty_clinic_info')
+                    ->where('user_id', $order->reason_ref)
+                    ->update([
+                        'has_paid_subscription' => 1,
+                        'subscription_paid_at'  => now(),
+                        'updated_at'            => now(),
+                    ]);
+
+
+                Log::info('[PaymentService] Beauty Clinic subscription fee paid successfully', [
+                    'beauty_id' => $order->user_id,
+                    'order_id'  => $order->id,
                 ]);
             }
             $this->logGateway($paymentId, 'verify_success', [

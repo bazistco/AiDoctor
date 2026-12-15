@@ -7,7 +7,7 @@ use Illuminate\Http\Request;
 
 class IsActiveService
 {
-    protected array $roles = ['lab'=>0,'pharmacy'=>0,'medical-center'=>0,'beauty-clinic'=>0];
+    protected array $roles = ['lab'=>0,'pharmacy'=>0,'medical-center'=>0,'beauty-clinic'=>1];
     /**
      * مسیری که کاربر احراز نشده باید به آن ریدایرکت شود.
      */

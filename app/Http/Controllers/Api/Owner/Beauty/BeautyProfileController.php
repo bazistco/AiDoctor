@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Api\Owner\Beauty;
 
+use App\Services\Payment\OrderService;
+use App\Services\Payment\PaymentService;
 use App\Traits\ApiResponse;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class BeautyProfileController extends \App\Http\Controllers\Controller
 {
@@ -117,34 +120,66 @@ class BeautyProfileController extends \App\Http\Controllers\Controller
 
     public function show(Request $request)
     {
-        $beautyClinicId = $request->beauty_clinic_id;
+        $beautyClinicId = (int) ($request->input('beauty_clinic_id') ?? auth()->id());
 
-        $lab = DB::table('beauty_clinic_info')
+        $clinic = DB::table('beauty_clinic_info')
             ->where('user_id', $beautyClinicId)
             ->first();
 
-        if (!$lab) {
+        if (!$clinic) {
             return $this->success(null);
         }
 
-        $user=DB::table('users')
-            ->where('id', $beautyClinicId)->first();
-        $defaultImageUrl = 'https://api.mediraai.com/clinic.jpg';
-        $uploadedImageUrl = !empty($lab->image)
-            ? (str_starts_with($lab->image, 'http')
-                ? $lab->image
-                : 'https://api.mediraai.com/storage/' . ltrim($lab->image, '/'))
-            : null;
+        $user = DB::table('users')
+            ->where('id', $beautyClinicId)
+            ->first();
 
-        $isVerified = (int) ($lab->is_avatar_verified ?? 0) === 1;
+        $toStorageUrl = function (?string $path): ?string {
+            if (empty($path)) {
+                return null;
+            }
+            return str_starts_with($path, 'http')
+                ? $path
+                : 'https://api.mediraai.com/storage/' . ltrim($path, '/');
+        };
 
-        $data = (array) $lab;
-        $data['name'] = $user->name;
-        $data['is_avatar_verified'] = (int) ($lab->is_avatar_verified ?? 0);
-        $data['image_url'] = ($isVerified && $uploadedImageUrl)
+        $defaultImageUrl  = 'https://api.mediraai.com/clinic.jpg';
+        $uploadedImageUrl = $toStorageUrl($clinic->image ?? null);
+        $isVerified       = (int) ($clinic->is_avatar_verified ?? 0) === 1;
+
+        $data = (array) $clinic;
+
+        // اطلاعات پایه و تصویر پروفایل
+        $data['name']               = $user?->name ?? '';
+        $data['is_avatar_verified'] = (int) ($clinic->is_avatar_verified ?? 0);
+        $data['image_url']          = ($isVerified && $uploadedImageUrl)
             ? $uploadedImageUrl
             : $defaultImageUrl;
-        $data['raw_image_url'] = $uploadedImageUrl;
+        $data['raw_image_url']      = $uploadedImageUrl;
+
+        // وضعیت اشتراک (برای SubscriptionGuard)
+        $data['has_paid_subscription'] = (bool) ($clinic->has_paid_subscription ?? false);
+        $data['subscription_paid_at']  = $clinic->subscription_paid_at ?? null;
+
+        // وضعیت مدارک و احراز هویت (برای DocumentsGuard)
+        $data['has_uploaded_documents']    = (bool) ($clinic->has_uploaded_documents ?? false);
+        $data['document_status']           = $clinic->document_status ?? 'not_uploaded';
+        $data['document_rejection_reason'] = $clinic->document_rejection_reason ?? null;
+
+        // اطلاعات مدیر و لینک کامل مدارک
+        $data['manager_national_code']    = $clinic->manager_national_code ?? null;
+        $data['manager_phone']            = $clinic->manager_phone ?? null;
+        $data['is_national_code_verified'] = (bool) ($clinic->is_national_code_verified ?? false);
+
+        $data['national_card_image']         = $toStorageUrl($clinic->national_card_image ?? null);
+        $data['business_license_image']      = $toStorageUrl($clinic->business_license_image ?? null);
+        $data['establishment_license_image'] = $toStorageUrl($clinic->establishment_license_image ?? null);
+
+        $data['documents'] = [
+            'national_card'         => $data['national_card_image'],
+            'business_license'      => $data['business_license_image'],
+            'establishment_license' => $data['establishment_license_image'],
+        ];
 
         return $this->success($data);
     }
@@ -202,6 +237,80 @@ class BeautyProfileController extends \App\Http\Controllers\Controller
                 'rows' => $rows
             ]
         ]);
+    }
+    public function paySubscriptionFee(Request $request, OrderService $orderService, PaymentService $paymentService)
+    {
+        $clinicId = (int) ($request->input('beauty_clinic_id') ?? auth()->id());
+
+        if (!$clinicId) {
+            return response()->json([
+                'success' => false,
+                'message' => 'شناسه کلینیک زیبایی یافت نشد.',
+            ], 404);
+        }
+
+        $clinic = DB::table('beauty_clinic_info')
+            ->where('user_id', $clinicId)
+            ->first();
+
+        if (!$clinic) {
+            return response()->json([
+                'success' => false,
+                'message' => 'ابتدا اطلاعات پروفایل کلینیک زیبایی را تکمیل کنید.',
+            ], 404);
+        }
+
+        // بررسی اینکه آیا از قبل حق اشتراک را پرداخت کرده است یا خیر
+        if ((bool) ($clinic->has_paid_subscription ?? false)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'شما قبلاً حق اشتراک کلینیک زیبایی را پرداخت کرده‌اید.',
+            ], 400);
+        }
+
+        // مبلغ حق اشتراک (در محیط تست 15000، برای پروداکشن مبلغ نهایی را جایگزین کنید)
+        $feeAmount = 15000;
+
+        DB::beginTransaction();
+        try {
+            // ایجاد سفارش با کد بابت 11 (حق اشتراک کلینیک زیبایی) و reason_ref = $clinicId
+            $orderResult = $orderService->createOrReuse(
+                userId:      $clinicId,
+                reasonId:    11,
+                reasonRef:   $clinicId,
+                amount:      $feeAmount,
+                description: 'حق اشتراک عضویت کلینیک زیبایی'
+            );
+
+            $callbackUrl = 'https://mediraai.com/api/pg/call_back';
+
+            $paymentResult = $paymentService->initiate(
+                orderId:     $orderResult['order_id'],
+                userId:      $clinicId,
+                callbackUrl: $callbackUrl
+            );
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'انتقال به درگاه...',
+                'data'    => [
+                    'payment_url' => $paymentResult['payment_url'],
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('BeautyClinic paySubscriptionFee error', [
+                'clinic_id' => $clinicId,
+                'error'     => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'خطا در ایجاد سفارش پرداخت اشتراک.',
+            ], 500);
+        }
     }
 
 }

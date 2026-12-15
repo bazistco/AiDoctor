@@ -575,9 +575,9 @@ class DoctorProfileController extends Controller
         $doctorId = $request->user()->id;
 
         // بررسی اینکه آیا از قبل پرداخت کرده است یا خیر
-        if ($request->user()->has_paid_subscription) {
-            return response()->json(['success' => false, 'message' => 'شما قبلاً حق اشتراک را پرداخت کرده‌اید.'], 400);
-        }
+//        if ($request->user()->has_paid_subscription) {
+//            return response()->json(['success' => false, 'message' => 'شما قبلاً حق اشتراک را پرداخت کرده‌اید.'], 400);
+//        }
 
 //        $feeAmount = 8990000; // مبلغ حق اشتراک ورود به سیستم (مثلاً ۲۵۰ هزار تومان)
         $feeAmount = 15000;
