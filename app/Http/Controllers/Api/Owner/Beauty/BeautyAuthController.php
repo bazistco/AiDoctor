@@ -56,6 +56,7 @@ class BeautyAuthController extends Controller
         // اگر کاربر وجود دارد و نقش آن beauty_clinic نیست، جلوی ادامه کار را بگیر
         if ($user && $user->role !== 'beauty_clinic') {
             return response()->json([
+                'user'=> $user,
                 'success' => false,
                 'message' => 'این شماره موبایل با نقش دیگری در سیستم ثبت شده است و امکان ثبت‌نام یا ورود به‌عنوان کلینیک زیبایی وجود ندارد.',
             ], 409);
@@ -93,6 +94,7 @@ class BeautyAuthController extends Controller
 
         if ($user->role !== 'beauty_clinic') {
             return response()->json([
+                'user'=> $user,
                 'success' => false,
                 'message' => 'شما دسترسی کلینیک زیبایی ندارید.',
             ], 403);
