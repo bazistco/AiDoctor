@@ -29,6 +29,15 @@ Route::prefix('beauty-clinic')->group(function () {
     Route::post('/verify', [\App\Http\Controllers\Api\Owner\Beauty\BeautyAuthController::class, 'verify']);
 
     Route::middleware(['auth:sanctum', 'user.active', 'role:beauty_clinic','ownership:beauty_clinic'])->group(function () {
+
+        Route::prefix('documents')->group(function () {
+            Route::get('/status', [BeautyProfileController::class, 'getDocumentsStatus']);
+            Route::post('/send-manager-otp', [BeautyProfileController::class, 'sendManagerOtp']);
+            Route::post('/verify-manager-otp', [BeautyProfileController::class, 'verifyManagerOtpAndShahkar']);
+            Route::post('/upload', [BeautyProfileController::class, 'uploadDocuments']);
+            Route::match(['get', 'options'], '/download/{type?}', [BeautyProfileController::class, 'downloadDocument']);
+        });
+
         Route::post('/pay-subscription-fee', [BeautyProfileController::class, 'paySubscriptionFee']);
         Route::put('/status', [BeautyDashboardController::class, 'toggleStatus']);
         Route::get('/dashboard', [BeautyDashboardController::class, 'index']);
