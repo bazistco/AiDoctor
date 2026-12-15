@@ -296,7 +296,7 @@ class BeautyAuthController extends Controller
                 'phone'       => $phone,
                 'password'    => Hash::make($phone),
                 'role'        => 'beauty_clinic',
-                'status'      => 0, // پیش‌فرض غیرفعال
+                'status'      => 1, // پیش‌فرض غیرفعال
                 'is_verify'   => 0,
                 'province_id' => $resolvedProvinceId,
                 'city_id'     => $resolvedCityId,
