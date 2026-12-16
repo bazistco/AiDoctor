@@ -327,7 +327,7 @@ class PharmacyAuthController extends Controller
                 'slug'               => "{$slugBase}-{$id}",
                 'phone'              => $phone,
                 'address'            => $address,
-                'work_hours'         => $workHours,
+                'working_hours'         => $workHours,
                 'description'        => $description,
                 'image'              => null,
                 'is_avatar_verified' => 0,
