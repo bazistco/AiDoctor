@@ -83,6 +83,18 @@ Route::prefix('pharmacy')->name('pharmacy.')->group(function () {
 
     // 2. روت‌های نیازمند احراز هویت و دسترسی داروخانه
     Route::middleware(['auth:sanctum', 'user.active', 'role:pharmacy', 'ownership:pharmacy'])->group(function () {
+        // مدارک و احراز هویت مدیر داروخانه
+        Route::prefix('documents')->group(function () {
+            Route::get('/status', [PharmacyProfileController::class, 'getDocumentsStatus']);
+            Route::post('/send-manager-otp', [PharmacyProfileController::class, 'sendManagerOtp']);
+            Route::post('/verify-manager-otp', [PharmacyProfileController::class, 'verifyManagerOtpAndShahkar']);
+            Route::post('/upload', [PharmacyProfileController::class, 'uploadDocuments']);
+            Route::match(['get', 'options'], '/download/{type?}', [PharmacyProfileController::class, 'downloadDocument']);
+        });
+
+// پرداخت حق اشتراک سالانه داروخانه
+        Route::post('/pay-subscription-fee', [PharmacyProfileController::class, 'paySubscriptionFee']);
+
         Route::get('/finance', [PharmacyProfileController::class, 'finance']);
         Route::get('/dashboard', [PharmacyProfileController::class, 'dashboard']);
         Route::post('/toggle-status', [PharmacyProfileController::class, 'toggleStatus']);
