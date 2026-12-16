@@ -132,12 +132,23 @@ Route::prefix('lab')->name('lab.')->group(function () {
     Route::post('/verify', [LabAuthController::class, 'verify'])->middleware('throttle:5,1')->name('verify');
 
     Route::middleware(['auth:sanctum', 'user.active', 'role:lab', 'ownership:lab'])->group(function () {
+      // Documents
+        Route::prefix('documents')->name('documents.')->group(function () {
+            Route::get('/status', [LabProfileController::class, 'getDocumentsStatus'])->name('status');
+            Route::post('/send-manager-otp', [LabProfileController::class, 'sendManagerOtp'])->name('send-otp');
+            Route::post('/verify-manager-otp', [LabProfileController::class, 'verifyManagerOtpAndShahkar'])->name('verify-otp');
+            Route::post('/upload', [LabProfileController::class, 'uploadDocuments'])->name('upload');
+            Route::match(['get', 'options'], '/download/{type?}', [LabProfileController::class, 'downloadDocument'])->name('download');
+        });
+
+        // Subscription
+        Route::post('/pay-subscription-fee', [LabProfileController::class, 'paySubscriptionFee'])->name('subscription.pay');
+
         // Profile
         Route::get('/finance', [LabProfileController::class, 'finance'])->name('profile.finance');
         Route::get('/profile', [LabProfileController::class, 'show'])->name('profile.show');
         Route::put('/profile', [LabProfileController::class, 'update'])->name('profile.update');
         Route::put('/status', [LabProfileController::class, 'toggleStatus'])->name('profile.status');
-
         Route::get('/rules/get', [LabRulesController::class, 'getRules']);
         Route::post('/rules/save', [LabRulesController::class, 'saveRules']);
         Route::get('/rules/regions', [LabRulesController::class, 'getRegions']);

@@ -875,6 +875,21 @@ class PaymentService
                     'order_id'  => $order->id,
                 ]);
             }
+            if ($order->reason_id === 12) {
+                DB::table('labs_info')
+                    ->where('user_id', $order->reason_ref)
+                    ->update([
+                        'has_paid_subscription' => 1,
+                        'subscription_paid_at'  => now(),
+                        'updated_at'            => now(),
+                    ]);
+
+
+                Log::info('[PaymentService] Beauty Clinic subscription fee paid successfully', [
+                    'beauty_id' => $order->user_id,
+                    'order_id'  => $order->id,
+                ]);
+            }
             $this->logGateway($paymentId, 'verify_success', [
                 'ref_num' => $refNum,
                 'amount'  => $locked->amount,
