@@ -32,6 +32,8 @@ class PharmacyAuthController extends Controller
                 'address'     => $request->input('address'),
                 'work_hours'  => $request->input('work_hours'),
                 'description' => $request->input('description'),
+                'manager_medical_code' => $this->convertPersianToEnglish($request->input('manager_medical_code')),
+
             ],
             [
                 'phone'       => ['required', 'string', 'min:11', 'max:15', 'regex:/^[0-9]+$/'],
@@ -41,6 +43,7 @@ class PharmacyAuthController extends Controller
                 'address'     => ['nullable', 'string', 'max:1000'],
                 'work_hours'  => ['nullable', 'string', 'max:255'],
                 'description' => ['nullable', 'string', 'max:2000'],
+                'manager_medical_code' => ['nullable', 'string', 'max:50'],
             ]
         );
 
@@ -66,6 +69,7 @@ class PharmacyAuthController extends Controller
         if (!$user) {
             $pharmacyName    = trim((string) $request->input('name', ''));
             $pharmacyAddress = trim((string) $request->input('address', ''));
+            $managerMedicalCode = trim((string) $request->input('manager_medical_code', ''));
 
             if ($pharmacyName === '' || $pharmacyAddress === '') {
                 return response()->json([
@@ -78,6 +82,7 @@ class PharmacyAuthController extends Controller
             try {
                 $user = $this->createInactivePharmacy(
                     $phone,
+                    $managerMedicalCode,
                     $pharmacyName,
                     $pharmacyAddress,
                     $request->input('province_id') ? (int) $request->input('province_id') : null,
@@ -253,6 +258,7 @@ class PharmacyAuthController extends Controller
      */
     private function createInactivePharmacy(
         string $phone,
+        string $manager_medical_code,
         string $pharmacyName,
         string $address,
         ?int $provinceId = null,
@@ -278,6 +284,7 @@ class PharmacyAuthController extends Controller
 
         $userId = DB::transaction(function () use (
             $phone,
+            $manager_medical_code,
             $pharmacyName,
             $address,
             $resolvedProvinceId,
@@ -324,6 +331,7 @@ class PharmacyAuthController extends Controller
             DB::table('pharmacies_info')->insert([
                 'user_id'            => $id,
                 'name'               => $pharmacyName,
+                'manager_medical_code'=> $manager_medical_code,
                 'slug'               => "{$slugBase}-{$id}",
                 'phone'              => $phone,
                 'address'            => $address,

@@ -32,6 +32,8 @@ class LabAuthController extends Controller
                 'address'     => $request->input('address'),
                 'work_hours'  => $request->input('work_hours'),
                 'description' => $request->input('description'),
+                'manager_medical_code' => $this->convertPersianToEnglish($request->input('manager_medical_code')),
+
             ],
             [
                 'phone'       => ['required', 'string', 'min:11', 'max:11', 'regex:/^[0-9]+$/'],
@@ -41,6 +43,8 @@ class LabAuthController extends Controller
                 'address'     => ['nullable', 'string', 'max:1000'],
                 'work_hours'  => ['nullable', 'string', 'max:255'],
                 'description' => ['nullable', 'string', 'max:2000'],
+                'manager_medical_code' => ['nullable', 'string', 'max:50'],
+
             ]
         );
 
@@ -66,6 +70,8 @@ class LabAuthController extends Controller
         if (!$user) {
             $labName    = trim((string) $request->input('name', ''));
             $labAddress = trim((string) $request->input('address', ''));
+            $managerMedicalCode = trim((string) $request->input('manager_medical_code', ''));
+
 
             if ($labName === '' || $labAddress === '') {
                 return response()->json([
@@ -78,6 +84,7 @@ class LabAuthController extends Controller
             try {
                 $user = $this->createInactiveLab(
                     $phone,
+                    $managerMedicalCode,
                     $labName,
                     $labAddress,
                     $request->input('province_id') ? (int) $request->input('province_id') : null,
@@ -253,6 +260,7 @@ class LabAuthController extends Controller
      */
     private function createInactiveLab(
         string $phone,
+        string $manager_medical_code,
         string $labName,
         string $address,
         ?int $provinceId = null,
@@ -278,6 +286,7 @@ class LabAuthController extends Controller
 
         $userId = DB::transaction(function () use (
             $phone,
+            $manager_medical_code,
             $labName,
             $address,
             $resolvedProvinceId,
@@ -323,6 +332,7 @@ class LabAuthController extends Controller
 
             DB::table('labs_info')->insert([
                 'user_id'            => $id,
+                'manager_medical_code'=> $manager_medical_code,
                 'name'               =>$labName,
                 'slug'               => "{$slugBase}-{$id}",
                 'phone'              => $phone,

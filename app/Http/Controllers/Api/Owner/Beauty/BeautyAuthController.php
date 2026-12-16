@@ -32,9 +32,11 @@ class BeautyAuthController extends Controller
                 'address'     => $request->input('address'),
                 'work_hours'  => $request->input('work_hours'),
                 'description' => $request->input('description'),
+                'manager_medical_code' => $this->convertPersianToEnglish($request->input('manager_medical_code')),
             ],
             [
                 'phone'       => ['required', 'string', 'min:11', 'max:11', 'regex:/^[0-9]+$/'],
+                'manager_medical_code' => ['nullable', 'string', 'max:50'],
                 'name'        => ['nullable', 'string', 'max:255'],
                 'province_id' => ['nullable', 'integer'],
                 'city_id'     => ['nullable', 'integer'],
@@ -66,6 +68,8 @@ class BeautyAuthController extends Controller
         if (!$user) {
             $clinicName    = trim((string) $request->input('name', ''));
             $clinicAddress = trim((string) $request->input('address', ''));
+            $managerMedicalCode = trim((string) $request->input('manager_medical_code', ''));
+
 
             if ($clinicName === '' || $clinicAddress === '') {
                 return response()->json([
@@ -78,6 +82,7 @@ class BeautyAuthController extends Controller
             try {
                 $user = $this->createInactiveBeautyClinic(
                     $phone,
+                    $managerMedicalCode,
                     $clinicName,
                     $clinicAddress,
                     $request->input('province_id') ? (int) $request->input('province_id') : null,
@@ -249,6 +254,7 @@ class BeautyAuthController extends Controller
      */
     private function createInactiveBeautyClinic(
         string $phone,
+        string $manager_medical_code,
         string $clinicName,
         string $address,
         ?int $provinceId = null,
@@ -280,7 +286,8 @@ class BeautyAuthController extends Controller
             $resolvedCityId,
             $workHours,
             $description,
-            $now
+            $now,
+            $manager_medical_code
         ) {
             $existing = DB::table('users')
                 ->where('phone', $phone)
@@ -319,6 +326,7 @@ class BeautyAuthController extends Controller
 
             DB::table('beauty_clinic_info')->insert([
                 'user_id'            => $id,
+                'manager_medical_code'=> $manager_medical_code,
                 'slug'               => "{$slugBase}-{$id}",
                 'phone'              => $phone,
                 'address'            => $address,

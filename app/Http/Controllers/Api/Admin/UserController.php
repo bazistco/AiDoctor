@@ -152,7 +152,7 @@ class UserController extends Controller
                 'national_code'             => $provider?->{$nationalCol} ?? null,
                 'manager_phone'             => $phoneCol ? ($provider?->{$phoneCol} ?? null) : null,
                 'is_national_code_verified' => (bool) ($provider?->is_national_code_verified ?? false),
-                'medical_code'              => $user->role === 'doctor' ? ($provider?->medical_code ?? null) : null,
+                'medical_code'              => $user->role === 'doctor' ? ($provider?->medical_code ?? null) : ($provider?->manager_medical_code ?? null),
                 'document_status'           => $provider?->document_status ?? 'not_uploaded',
                 'document_rejection_reason' => $provider?->document_rejection_reason ?? null,
                 'documents'                 => $documents,
