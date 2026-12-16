@@ -323,6 +323,7 @@ class LabAuthController extends Controller
 
             DB::table('labs_info')->insert([
                 'user_id'            => $id,
+                'name'               =>$labName,
                 'slug'               => "{$slugBase}-{$id}",
                 'phone'              => $phone,
                 'address'            => $address,
