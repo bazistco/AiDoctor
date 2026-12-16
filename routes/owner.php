@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\Owner\Pharmacies\PharmacyAuthController;
 use App\Http\Controllers\Api\Owner\Pharmacies\PharmacyRequestController;
 use App\Http\Controllers\Api\Owner\Pharmacies\PharmacyProfileController;
 use App\Http\Controllers\Api\Owner\Pharmacies\PharmacyStaffController;
+use App\Http\Controllers\Owner\Labs\LabDashboardController;
 use Illuminate\Support\Facades\Route;
 
 
@@ -132,6 +133,8 @@ Route::prefix('lab')->name('lab.')->group(function () {
     Route::post('/verify', [LabAuthController::class, 'verify'])->middleware('throttle:5,1')->name('verify');
 
     Route::middleware(['auth:sanctum', 'user.active', 'role:lab', 'ownership:lab'])->group(function () {
+
+        Route::get('/dashboard', [LabDashboardController::class, 'index']);
       // Documents
         Route::prefix('documents')->name('documents.')->group(function () {
             Route::get('/status', [LabProfileController::class, 'getDocumentsStatus'])->name('status');
