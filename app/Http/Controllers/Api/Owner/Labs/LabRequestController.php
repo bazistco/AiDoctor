@@ -167,7 +167,7 @@ class LabRequestController extends Controller
             ->leftJoin('users_prescriptions as up', 'up.id', '=', 'ulr.user_prescription_id')
             ->where(function ($query) use ($labId) {
                 $query->where('ulr.lab_id', $labId)
-                    ->orWhereNull('ulr.lab_id');
+                    ->orWhereNull('ulr.lab_id')->where('ulr.status', '!=', 6);
             })
             ->select(
                 'ulr.id as request_id',
