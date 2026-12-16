@@ -109,86 +109,150 @@ class UserManagementController extends Controller
     {
         $perPage      = (int) $request->input('per_page', 15);
         $statusFilter = $request->input('status_filter', 'action_required');
-        $roleFilter   = $request->input('role_filter', 'all'); // all | doctor | beauty_clinic
+        $roleFilter   = $request->input('role_filter', 'all');
+
+        /**
+         * پیکربندی ستون‌های بررسی مدارک و عکس برای هر نقش
+         * doc_status_col: ستون وضعیت مدارک (اگر نقشی مدارک ندارد null بگذارید)
+         * image_col: ستون آدرس تصویر پروفایل
+         * avatar_verified_col: ستون تایید تصویر پروفایل
+         * national_code_col: ستون کد ملی برای جستجو (در صورت وجود)
+         */
+        $roleConfigs = [
+            'doctor' => [
+                'doc_status_col'      => 'di.document_status',
+                'image_col'           => 'di.image_url',
+                'avatar_verified_col' => 'di.is_avatar_verified',
+                'national_code_col'   => 'di.national_code',
+            ],
+            'beauty_clinic' => [
+                'doc_status_col'      => 'bci.document_status', // اگر مدارک ندارد null بگذارید
+                'image_col'           => 'bci.image',
+                'avatar_verified_col' => 'bci.is_avatar_verified',
+                'national_code_col'   => null,
+            ],
+            // سایر نقش‌ها را مطابق baseQuery() اینجا اضافه کنید:
+            'clinic' => [
+                'doc_status_col'      => 'ci.document_status',
+                'image_col'           => 'ci.image',
+                'avatar_verified_col' => 'ci.is_avatar_verified',
+                'national_code_col'   => null,
+            ],
+            'pharmacy' => [
+                'doc_status_col'      => 'pi.document_status',
+                'image_col'           => 'pi.image',
+                'avatar_verified_col' => 'pi.is_avatar_verified',
+                'national_code_col'   => null,
+            ],
+            'lab' => [
+                'doc_status_col'      => 'li.document_status',
+                'image_col'           => 'li.image',
+                'avatar_verified_col' => 'li.is_avatar_verified',
+                'national_code_col'   => null,
+            ],
+        ];
+
+        // انتخاب نقش‌های فعال بر اساس role_filter
+        if ($roleFilter === 'all') {
+            $activeRoles = $roleConfigs;
+        } elseif (isset($roleConfigs[$roleFilter])) {
+            $activeRoles = [$roleFilter => $roleConfigs[$roleFilter]];
+        } else {
+            $activeRoles = [];
+        }
 
         $query = $this->baseQuery()
-            ->where(function ($root) use ($statusFilter, $roleFilter) {
+            ->where(function ($root) use ($activeRoles, $statusFilter) {
+                $hasAnyCondition = false;
 
-                // ۱. بخش پزشکان
-                if ($roleFilter === 'all' || $roleFilter === 'doctor') {
-                    $root->orWhere(function ($docQ) use ($statusFilter) {
-                        $docQ->where('u.role', 'doctor')
-                            ->where(function ($q) use ($statusFilter) {
+                foreach ($activeRoles as $role => $cfg) {
+                    $docCol      = $cfg['doc_status_col'];
+                    $imgCol      = $cfg['image_col'];
+                    $verifiedCol = $cfg['avatar_verified_col'];
+                    $hasDocs     = !empty($docCol);
+
+                    // اگر این نقش بخش مدارک ندارد و فیلتر فقط روی مدارک است، رد شود
+                    if (!$hasDocs && in_array($statusFilter, ['pending', 'not_uploaded'], true)) {
+                        continue;
+                    }
+
+                    $hasAnyCondition = true;
+
+                    $root->orWhere(function ($roleQ) use ($role, $docCol, $imgCol, $verifiedCol, $hasDocs, $statusFilter) {
+                        $roleQ->where('u.role', $role)
+                            ->where(function ($q) use ($docCol, $imgCol, $verifiedCol, $hasDocs, $statusFilter) {
                                 if ($statusFilter === 'all') {
-                                    $q->whereIn('di.document_status', ['not_uploaded', 'pending', 'rejected'])
-                                        ->orWhereNull('di.document_status')
-                                        ->orWhere(function ($avatarSub) {
-                                            $avatarSub->where(function ($inner) {
-                                                $inner->where('di.is_avatar_verified', false)
-                                                    ->orWhereNull('di.is_avatar_verified');
-                                            })
-                                                ->whereNotNull('di.image_url')
-                                                ->where('di.image_url', '<>', '');
-                                        });
+                                    if ($hasDocs) {
+                                        $q->whereIn($docCol, ['not_uploaded', 'pending', 'rejected'])
+                                            ->orWhereNull($docCol)
+                                            ->orWhere(function ($avatarSub) use ($imgCol, $verifiedCol) {
+                                                $avatarSub->whereNotNull($imgCol)
+                                                    ->where($imgCol, '<>', '')
+                                                    ->where(function ($inner) use ($verifiedCol) {
+                                                        $inner->where($verifiedCol, false)
+                                                            ->orWhereNull($verifiedCol);
+                                                    });
+                                            });
+                                    } else {
+                                        $q->where($verifiedCol, false)
+                                            ->orWhereNull($verifiedCol);
+                                    }
                                 } elseif ($statusFilter === 'not_uploaded') {
-                                    $q->whereIn('di.document_status', ['not_uploaded'])
-                                        ->orWhereNull('di.document_status');
+                                    $q->where($docCol, 'not_uploaded')
+                                        ->orWhereNull($docCol);
                                 } elseif ($statusFilter === 'pending') {
-                                    $q->where('di.document_status', 'pending');
+                                    $q->where($docCol, 'pending');
                                 } elseif ($statusFilter === 'avatar_unverified') {
-                                    $q->whereNotNull('di.image_url')
-                                        ->where('di.image_url', '<>', '')
-                                        ->where(function ($sub) {
-                                            $sub->where('di.is_avatar_verified', false)
-                                                ->orWhereNull('di.is_avatar_verified');
+                                    $q->whereNotNull($imgCol)
+                                        ->where($imgCol, '<>', '')
+                                        ->where(function ($sub) use ($verifiedCol) {
+                                            $sub->where($verifiedCol, false)
+                                                ->orWhereNull($verifiedCol);
                                         });
                                 } else {
-                                    $q->where('di.document_status', 'pending')
-                                        ->orWhere(function ($sub) {
-                                            $sub->whereNotNull('di.image_url')
-                                                ->where('di.image_url', '<>', '')
-                                                ->where(function ($avatarQ) {
-                                                    $avatarQ->where('di.is_avatar_verified', false)
-                                                        ->orWhereNull('di.is_avatar_verified');
-                                                });
-                                        });
+                                    // حالت پیش‌فرض: action_required
+                                    if ($hasDocs) {
+                                        $q->where($docCol, 'pending')
+                                            ->orWhere(function ($sub) use ($imgCol, $verifiedCol) {
+                                                $sub->whereNotNull($imgCol)
+                                                    ->where($imgCol, '<>', '')
+                                                    ->where(function ($avatarQ) use ($verifiedCol) {
+                                                        $avatarQ->where($verifiedCol, false)
+                                                            ->orWhereNull($verifiedCol);
+                                                    });
+                                            });
+                                    } else {
+                                        $q->whereNotNull($imgCol)
+                                            ->where($imgCol, '<>', '')
+                                            ->where(function ($sub) use ($verifiedCol) {
+                                                $sub->where($verifiedCol, false)
+                                                    ->orWhereNull($verifiedCol);
+                                            });
+                                    }
                                 }
                             });
                     });
                 }
 
-                // ۲. بخش کلینیک‌های زیبایی
-                if (
-                    ($roleFilter === 'all' || $roleFilter === 'beauty_clinic') &&
-                    !in_array($statusFilter, ['pending', 'not_uploaded'], true)
-                ) {
-                    $root->orWhere(function ($beautyQ) use ($statusFilter) {
-                        $beautyQ->where('u.role', 'beauty_clinic');
-
-                        if ($statusFilter === 'all') {
-                            $beautyQ->where(function ($sub) {
-                                $sub->where('bci.is_avatar_verified', false)
-                                    ->orWhereNull('bci.is_avatar_verified');
-                            });
-                        } else {
-                            // حالت action_required و avatar_unverified:
-                            // کلینیک‌هایی که تصویر آپلود کرده‌اند ولی هنوز تایید نشده است
-                            $beautyQ->whereNotNull('bci.image')
-                                ->where('bci.image', '<>', '')
-                                ->where(function ($sub) {
-                                    $sub->where('bci.is_avatar_verified', false)
-                                        ->orWhereNull('bci.is_avatar_verified');
-                                });
-                        }
-                    });
+                // جلوگیری از برگرداندن کل جدول در صورت نبود شرط معتبر
+                if (!$hasAnyCondition) {
+                    $root->whereRaw('1 = 0');
                 }
             });
 
+        // جستجو (نام، شماره تماس و کد ملی نقش‌هایی که ستون کد ملی دارند)
         if ($search = $request->input('search')) {
-            $query->where(function ($q) use ($search) {
+            $nationalCodeCols = array_values(array_filter(
+                array_column($activeRoles, 'national_code_col')
+            ));
+
+            $query->where(function ($q) use ($search, $nationalCodeCols) {
                 $q->where('u.name', 'like', "%{$search}%")
-                    ->orWhere('u.phone', 'like', "%{$search}%")
-                    ->orWhere('di.national_code', 'like', "%{$search}%");
+                    ->orWhere('u.phone', 'like', "%{$search}%");
+
+                foreach ($nationalCodeCols as $ncCol) {
+                    $q->orWhere($ncCol, 'like', "%{$search}%");
+                }
             });
         }
 
@@ -204,14 +268,30 @@ class UserManagementController extends Controller
             $query->where('c.name', $city);
         }
 
-        $query->orderByRaw("
-            CASE
-                WHEN u.role = 'doctor' AND di.document_status = 'pending' THEN 1
-                WHEN (u.role = 'doctor' AND (di.is_avatar_verified = 0 OR di.is_avatar_verified IS NULL))
-                  OR (u.role = 'beauty_clinic' AND (bci.is_avatar_verified = 0 OR bci.is_avatar_verified IS NULL)) THEN 2
-                ELSE 3
-            END ASC
-        ")->orderBy('u.id', 'desc');
+        // اولویت‌بندی داینامیک: ۱) مدارک pending  ۲) عکس تاییدنشده  ۳) سایر موارد
+        $pendingDocConditions   = [];
+        $unverifiedAvatarConds  = [];
+
+        foreach ($activeRoles as $role => $cfg) {
+            if (!empty($cfg['doc_status_col'])) {
+                $pendingDocConditions[] = "(u.role = '{$role}' AND {$cfg['doc_status_col']} = 'pending')";
+            }
+            $unverifiedAvatarConds[] = "(u.role = '{$role}' AND ({$cfg['avatar_verified_col']} = 0 OR {$cfg['avatar_verified_col']} IS NULL))";
+        }
+
+        if (!empty($pendingDocConditions) || !empty($unverifiedAvatarConds)) {
+            $caseParts = [];
+            if (!empty($pendingDocConditions)) {
+                $caseParts[] = 'WHEN ' . implode(' OR ', $pendingDocConditions) . ' THEN 1';
+            }
+            if (!empty($unverifiedAvatarConds)) {
+                $caseParts[] = 'WHEN ' . implode(' OR ', $unverifiedAvatarConds) . ' THEN 2';
+            }
+
+            $query->orderByRaw('CASE ' . implode(' ', $caseParts) . ' ELSE 3 END ASC');
+        }
+
+        $query->orderBy('u.id', 'desc');
 
         $paginated = $query->paginate($perPage);
 
@@ -227,9 +307,10 @@ class UserManagementController extends Controller
                 'last_page'    => $paginated->lastPage(),
                 'per_page'     => $paginated->perPage(),
                 'total'        => $paginated->total(),
-            ]
+            ],
         ]);
     }
+
 
     public function store(Request $request)
     {
