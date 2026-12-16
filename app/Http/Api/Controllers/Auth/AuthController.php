@@ -94,8 +94,8 @@ class AuthController extends Controller
                 'phone' => [
                     'required',
                     'string',
-                    'min:10',
-                    'max:15',
+                    'min:11',
+                    'max:11',
                     'regex:/^[0-9]+$/' // فقط اعداد انگلیسی
                 ],
                 'code' => [

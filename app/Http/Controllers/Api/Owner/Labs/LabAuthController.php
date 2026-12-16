@@ -34,7 +34,7 @@ class LabAuthController extends Controller
                 'description' => $request->input('description'),
             ],
             [
-                'phone'       => ['required', 'string', 'min:10', 'max:15', 'regex:/^[0-9]+$/'],
+                'phone'       => ['required', 'string', 'min:11', 'max:11', 'regex:/^[0-9]+$/'],
                 'name'        => ['nullable', 'string', 'max:255'],
                 'province_id' => ['nullable', 'integer'],
                 'city_id'     => ['nullable', 'integer'],
@@ -166,7 +166,7 @@ class LabAuthController extends Controller
         $validator = Validator::make(
             ['phone' => $phone, 'code' => $code],
             [
-                'phone' => ['required', 'string', 'min:10', 'max:15', 'regex:/^[0-9]+$/'],
+                'phone' => ['required', 'string', 'min:11', 'max:11', 'regex:/^[0-9]+$/'],
                 'code'  => ['required', 'numeric', 'digits:4', 'regex:/^[0-9]+$/'],
             ]
         );

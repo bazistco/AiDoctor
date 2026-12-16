@@ -22,7 +22,7 @@ class DoctorStaffAuthController extends Controller
         $phone = $this->convertPersianToEnglish($request->phone);
 
         $validator = Validator::make(['phone' => $phone], [
-            'phone' => ['required', 'string', 'min:10', 'max:15', 'regex:/^[0-9]+$/'],
+            'phone' => ['required', 'string', 'min:11', 'max:11', 'regex:/^[0-9]+$/'],
         ]);
 
         if ($validator->fails()) {
