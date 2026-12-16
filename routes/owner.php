@@ -207,6 +207,18 @@ Route::prefix('medical-center')->name('medical_center.')->group(function () {
 
     Route::middleware(['auth:sanctum', 'user.active', 'role:medical_center','ownership:medical_center'])->group(function () {
 
+        // مدارک و احراز هویت مدیر مرکز درمانی
+        Route::prefix('documents')->group(function () {
+            Route::get('/status', [MedicalCenterProfileController::class, 'getDocumentsStatus']);
+            Route::post('/send-manager-otp', [MedicalCenterProfileController::class, 'sendManagerOtp']);
+            Route::post('/verify-manager-otp', [MedicalCenterProfileController::class, 'verifyManagerOtpAndShahkar']);
+            Route::post('/upload', [MedicalCenterProfileController::class, 'uploadDocuments']);
+            Route::match(['get', 'options'], '/download/{type?}', [MedicalCenterProfileController::class, 'downloadDocument']);
+        });
+
+// پرداخت حق اشتراک مرکز درمانی (reason_id = 14)
+        Route::post('/subscription/pay', [MedicalCenterProfileController::class, 'paySubscriptionFee']);
+
         Route::get('/dashboard', [MedicalCenterProfileController::class, 'dashboard']);
         Route::post('/toggle-status', [MedicalCenterProfileController::class, 'toggleStatus']);
         Route::get('/finance', [MedicalCenterProfileController::class, 'finance'])->name('profile.finance');

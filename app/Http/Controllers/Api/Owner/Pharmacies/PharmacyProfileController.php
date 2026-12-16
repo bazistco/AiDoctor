@@ -280,7 +280,7 @@ class PharmacyProfileController extends Controller
             // TODO: کد reasonId اختصاص‌یافته به حق اشتراک داروخانه را در جدول order_reasons و کالبک پرداخت هماهنگ کنید
             $orderResult = $orderService->createOrReuse(
                 userId:      $pharmacyUserId,
-                reasonId:    12,
+                reasonId:    13,
                 reasonRef:   $pharmacyUserId,
                 amount:      $feeAmount,
                 description: 'حق اشتراک سالانه عضویت داروخانه'
