@@ -24,7 +24,7 @@ class PharmacyRequestController extends Controller
             ->leftJoin('users', 'users_pharmacy_requests.user_id', '=', 'users.id')
             ->where(function ($q) use ($pharmacyId) {
                 $q->where('users_pharmacy_requests.pharmacy_id', $pharmacyId)
-                    ->orWhereNull('users_pharmacy_requests.pharmacy_id');
+                    ->orWhereNull('users_pharmacy_requests.pharmacy_id')->where('ulr.status', '!=', 7);
             })
             ->select(
                 'users_pharmacy_requests.*',
