@@ -54,7 +54,7 @@ class LabProfileController extends Controller
             return [
                 'id'          => $trx->id,
                 'code'        => 'TRX-' . $trx->id,
-                'amount'      => (float) $trx->amount,
+                'amount'      => (float) $trx->amount/10,
                 'type'        => (int) $trx->type, // 1: واریز, 2: برداشت
                 'description' => $trx->description ?? 'تراکنش سیستمی',
                 'date'        => Carbon::parse($trx->created_at)->format('Y-m-d H:i:s'),
