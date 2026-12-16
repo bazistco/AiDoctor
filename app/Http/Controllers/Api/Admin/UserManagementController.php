@@ -11,6 +11,17 @@ use Illuminate\Support\Str;
 
 class UserManagementController extends Controller
 {
+    private function resolveImageUrl(?string $path): ?string
+    {
+        if (empty($path)) {
+            return null;
+        }
+
+        return str_starts_with($path, 'http')
+            ? $path
+            : 'https://api.mediraai.com/storage/' . ltrim($path, '/');
+    }
+
     private function baseQuery()
     {
         return DB::table('users as u')
@@ -18,6 +29,8 @@ class UserManagementController extends Controller
             ->join('provinces as p', 'p.id', '=', 'u.province_id')
             ->leftJoin('doctor_info as di', 'di.user_id', '=', 'u.id')
             ->leftJoin('beauty_clinic_info as bci', 'bci.user_id', '=', 'u.id')
+            ->leftJoin('medical_centers_info as mci', 'mci.user_id', '=', 'u.id')
+            ->leftJoin('labs_info as li', 'li.user_id', '=', 'u.id')
             ->select(
                 'u.id',
                 'u.name',
@@ -31,9 +44,10 @@ class UserManagementController extends Controller
                 'u.updated_at',
                 'c.id as city',
                 'p.id as province',
-                // فیلدهای مربوط به پزشک
-                'di.document_status',
-                'di.document_rejection_reason',
+
+                // پزشک (doctor_info)
+                'di.document_status as doctor_document_status',
+                'di.document_rejection_reason as doctor_rejection_reason',
                 'di.national_code',
                 'di.is_national_code_verified',
                 'di.medical_code',
@@ -42,68 +56,136 @@ class UserManagementController extends Controller
                 'di.national_card_image',
                 'di.medical_council_card_image',
                 'di.clinic_license_image',
-                // فیلدهای مربوط به کلینیک زیبایی
+
+                // کلینیک زیبایی (beauty_clinic_info)
                 'bci.image as beauty_image',
                 'bci.is_avatar_verified as beauty_avatar_verified',
+                'bci.document_status as beauty_document_status',
+                'bci.document_rejection_reason as beauty_rejection_reason',
                 'bci.address as beauty_address',
-                'bci.phone as beauty_phone'
+                'bci.phone as beauty_phone',
+
+                // مراکز درمانی، پرستاری و داروخانه (medical_centers_info)
+                'mci.image as mc_image',
+                'mci.is_avatar_verified as mc_avatar_verified',
+                'mci.document_status as mc_document_status',
+                'mci.document_rejection_reason as mc_rejection_reason',
+                'mci.address as mc_address',
+                'mci.coverage_description as mc_coverage_description',
+                'mci.coverage_radius as mc_coverage_radius',
+
+                // آزمایشگاه (labs_info)
+                'li.image as lab_image',
+                'li.is_avatar_verified as lab_avatar_verified',
+                'li.document_status as lab_document_status',
+                'li.document_rejection_reason as lab_rejection_reason',
+                'li.license_number as lab_license_number',
+                'li.technical_manager as lab_technical_manager',
+                'li.address as lab_address'
             );
     }
 
     private function formatUser(object $user): array
     {
-        $getDocUrl = fn($path) => $path ? secure_url('/api/admin/documents/download?path=' . urlencode($path)) : null;
-
-        $beautyImageUrl = !empty($user->beauty_image)
-            ? (str_starts_with($user->beauty_image, 'http')
-                ? $user->beauty_image
-                : 'https://api.mediraai.com/storage/' . ltrim($user->beauty_image, '/'))
+        $getDocUrl = fn($path) => $path
+            ? secure_url('/api/admin/documents/download?path=' . urlencode($path))
             : null;
 
-        $displayAvatar = $user->role === 'beauty_clinic'
-            ? ($beautyImageUrl ?? $user->avatar)
-            : ($user->doctor_image_url ?? $user->avatar);
+        $beautyImageUrl = $this->resolveImageUrl($user->beauty_image ?? null);
+        $mcImageUrl     = $this->resolveImageUrl($user->mc_image ?? null);
+        $labImageUrl    = $this->resolveImageUrl($user->lab_image ?? null);
+
+        $displayAvatar = match ($user->role) {
+            'doctor'                   => $user->doctor_image_url ?? $user->avatar,
+            'beauty_clinic'            => $beautyImageUrl ?? $user->avatar,
+            'medical_center', 'pharmacy' => $mcImageUrl ?? $user->avatar,
+            'lab'                      => $labImageUrl ?? $user->avatar,
+            default                    => $user->avatar,
+        };
+
+        $documentStatus = match ($user->role) {
+            'doctor'                     => $user->doctor_document_status ?? 'not_uploaded',
+            'beauty_clinic'              => $user->beauty_document_status ?? 'not_uploaded',
+            'medical_center', 'pharmacy' => $user->mc_document_status ?? 'not_uploaded',
+            'lab'                        => $user->lab_document_status ?? 'not_uploaded',
+            default                      => null,
+        };
+
+        $isAvatarVerified = match ($user->role) {
+            'doctor'                     => (bool) ($user->doctor_avatar_verified ?? false),
+            'beauty_clinic'              => (bool) ($user->beauty_avatar_verified ?? false),
+            'medical_center', 'pharmacy' => (bool) ($user->mc_avatar_verified ?? false),
+            'lab'                        => (bool) ($user->lab_avatar_verified ?? false),
+            default                      => false,
+        };
+
+        $medicalCenterPayload = [
+            'image_url'                 => $mcImageUrl,
+            'is_avatar_verified'        => (bool) ($user->mc_avatar_verified ?? false),
+            'document_status'           => $user->mc_document_status ?? 'not_uploaded',
+            'document_rejection_reason' => $user->mc_rejection_reason ?? null,
+            'address'                   => $user->mc_address ?? null,
+            'coverage_description'      => $user->mc_coverage_description ?? null,
+            'coverage_radius'           => $user->mc_coverage_radius ?? null,
+        ];
 
         return [
-            'id'         => $user->id,
-            'name'       => $user->name,
-            'email'      => $user->email,
-            'phone'      => $user->phone,
-            'role'       => $user->role,
-            'type'       => $user->role,
-            'status'     => $user->status,
-            'is_verify'  => (bool) $user->is_verify,
-            'isVerified' => (bool) $user->is_verify,
-            'avatar'     => $displayAvatar,
-            'city'       => $user->city,
-            'province'   => $user->province,
-            'created_at' => $user->created_at,
-            'updated_at' => $user->updated_at,
+            'id'                 => $user->id,
+            'name'               => $user->name,
+            'email'              => $user->email,
+            'phone'              => $user->phone,
+            'role'               => $user->role,
+            'type'               => $user->role,
+            'status'             => $user->status,
+            'is_verify'          => (bool) $user->is_verify,
+            'isVerified'         => (bool) $user->is_verify,
+            'avatar'             => $displayAvatar,
+            'document_status'    => $documentStatus,
+            'is_avatar_verified' => $isAvatarVerified,
+            'city'               => $user->city,
+            'province'           => $user->province,
+            'created_at'         => $user->created_at,
+            'updated_at'         => $user->updated_at,
 
-            // اطلاعات احراز و مدارک پزشک
             'doctor_info' => $user->role === 'doctor' ? [
                 'national_code'             => $user->national_code,
                 'is_national_code_verified' => (bool) $user->is_national_code_verified,
                 'medical_code'              => $user->medical_code,
-                'document_status'           => $user->document_status ?? 'not_uploaded',
-                'document_rejection_reason' => $user->document_rejection_reason,
+                'document_status'           => $user->doctor_document_status ?? 'not_uploaded',
+                'document_rejection_reason' => $user->doctor_rejection_reason,
                 'is_avatar_verified'        => (bool) $user->doctor_avatar_verified,
                 'documents' => [
                     'national_card'        => $getDocUrl($user->national_card_image),
                     'medical_council_card' => $getDocUrl($user->medical_council_card_image),
                     'clinic_license'       => $getDocUrl($user->clinic_license_image),
-                ]
+                ],
             ] : null,
 
-            // اطلاعات تصویر و پروفایل کلینیک زیبایی
             'beauty_clinic_info' => $user->role === 'beauty_clinic' ? [
-                'image_url'          => $beautyImageUrl,
-                'is_avatar_verified' => (bool) $user->beauty_avatar_verified,
-                'address'            => $user->beauty_address,
-                'phone'              => $user->beauty_phone,
+                'image_url'                 => $beautyImageUrl,
+                'is_avatar_verified'        => (bool) $user->beauty_avatar_verified,
+                'document_status'           => $user->beauty_document_status ?? 'not_uploaded',
+                'document_rejection_reason' => $user->beauty_rejection_reason ?? null,
+                'address'                   => $user->beauty_address,
+                'phone'                     => $user->beauty_phone,
+            ] : null,
+
+            'medical_center_info' => $user->role === 'medical_center' ? $medicalCenterPayload : null,
+
+            'pharmacy_info' => $user->role === 'pharmacy' ? $medicalCenterPayload : null,
+
+            'lab_info' => $user->role === 'lab' ? [
+                'image_url'                 => $labImageUrl,
+                'is_avatar_verified'        => (bool) ($user->lab_avatar_verified ?? false),
+                'document_status'           => $user->lab_document_status ?? 'not_uploaded',
+                'document_rejection_reason' => $user->lab_rejection_reason ?? null,
+                'license_number'            => $user->lab_license_number ?? null,
+                'technical_manager'         => $user->lab_technical_manager ?? null,
+                'address'                   => $user->lab_address ?? null,
             ] : null,
         ];
     }
+
 
     public function pendingDoctors(Request $request)
     {
@@ -126,31 +208,31 @@ class UserManagementController extends Controller
                 'national_code_col'   => 'di.national_code',
             ],
             'beauty_clinic' => [
-                'doc_status_col'      => 'bci.document_status', // اگر مدارک ندارد null بگذارید
+                'doc_status_col'      => 'bci.document_status', // اگر فعلاً ستون ندارد، null بگذارید
                 'image_col'           => 'bci.image',
                 'avatar_verified_col' => 'bci.is_avatar_verified',
                 'national_code_col'   => null,
             ],
-            // سایر نقش‌ها را مطابق baseQuery() اینجا اضافه کنید:
-            'clinic' => [
-                'doc_status_col'      => 'ci.document_status',
-                'image_col'           => 'ci.image',
-                'avatar_verified_col' => 'ci.is_avatar_verified',
+            'medical_center' => [
+                'doc_status_col'      => 'mci.document_status', // اگر فعلاً ستون ندارد، null بگذارید
+                'image_col'           => 'mci.image',
+                'avatar_verified_col' => 'mci.is_avatar_verified',
                 'national_code_col'   => null,
             ],
             'pharmacy' => [
-                'doc_status_col'      => 'pi.document_status',
-                'image_col'           => 'pi.image',
-                'avatar_verified_col' => 'pi.is_avatar_verified',
+                'doc_status_col'      => 'mci.document_status', // چون در medical_centers_info ذخیره می‌شود
+                'image_col'           => 'mci.image',
+                'avatar_verified_col' => 'mci.is_avatar_verified',
                 'national_code_col'   => null,
             ],
             'lab' => [
-                'doc_status_col'      => 'li.document_status',
+                'doc_status_col'      => 'li.document_status',  // اگر فعلاً ستون ندارد، null بگذارید
                 'image_col'           => 'li.image',
                 'avatar_verified_col' => 'li.is_avatar_verified',
                 'national_code_col'   => null,
             ],
         ];
+
 
         // انتخاب نقش‌های فعال بر اساس role_filter
         if ($roleFilter === 'all') {
