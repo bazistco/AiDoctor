@@ -398,7 +398,7 @@ class UserManagementController extends Controller
 
         $query->orderBy('u.id', 'desc');
 
-        dd($query->toRawSql());
+        $temp=$query;
         $paginated = $query->paginate($perPage);
 
         $formattedData = collect($paginated->items())->map(function ($row) {
@@ -408,6 +408,7 @@ class UserManagementController extends Controller
         return response()->json([
             'success' => true,
             'data'    => $formattedData,
+            'sql' =>$temp->toRawSql(),
             'meta'    => [
                 'current_page' => $paginated->currentPage(),
                 'last_page'    => $paginated->lastPage(),
