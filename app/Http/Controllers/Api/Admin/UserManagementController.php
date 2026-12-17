@@ -81,7 +81,15 @@ class UserManagementController extends Controller
                 'li.document_rejection_reason as lab_rejection_reason',
                 'li.license_number as lab_license_number',
                 'li.technical_manager as lab_technical_manager',
-                'li.address as lab_address'
+                'li.address as lab_address',
+
+                // داروخانه (pharmacies_info)
+                'pha.image as pha_image',
+                'pha.is_avatar_verified as pha_avatar_verified',
+                'pha.document_status as pha_document_status',
+                'pha.document_rejection_reason as pha_rejection_reason',
+                'pha.manager_medical_code as pha_manager_medical_code',
+                'pha.address as pha_address'
             );
     }
 
@@ -94,6 +102,7 @@ class UserManagementController extends Controller
         $beautyImageUrl = $this->resolveImageUrl($user->beauty_image ?? null);
         $mcImageUrl     = $this->resolveImageUrl($user->mc_image ?? null);
         $labImageUrl    = $this->resolveImageUrl($user->lab_image ?? null);
+        $phaImageUrl    = $this->resolveImageUrl($user->pha_image ?? null);
 
         $displayAvatar = match ($user->role) {
             'doctor'                   => $user->doctor_image_url ?? $user->avatar,
@@ -128,6 +137,16 @@ class UserManagementController extends Controller
             'coverage_description'      => $user->mc_coverage_description ?? null,
             'coverage_radius'           => $user->mc_coverage_radius ?? null,
         ];
+
+        $pharmacyPayload = [
+            'image_url'                 => $phaImageUrl,
+            'is_avatar_verified'        => (bool) ($user->pha_avatar_verified ?? false),
+            'document_status'           => $user->pha_document_status ?? 'not_uploaded',
+            'document_rejection_reason' => $user->pha_rejection_reason ?? null,
+            'license_number'            => $user->pha_manager_medical_code ?? null,
+            'manager_medical_code'      => $user->pha_manager_medical_code ?? null,
+            'address'                   => $user->pha_address ?? null,
+        ] ;
 
         return [
             'id'                 => $user->id,
@@ -172,7 +191,7 @@ class UserManagementController extends Controller
 
             'medical_center_info' => $user->role === 'medical_center' ? $medicalCenterPayload : null,
 
-            'pharmacy_info' => $user->role === 'pharmacy' ? $medicalCenterPayload : null,
+            'pharmacy_info' => $user->role === 'pharmacy' ? $pharmacyPayload : null,
 
             'lab_info' => $user->role === 'lab' ? [
                 'image_url'                 => $labImageUrl,
