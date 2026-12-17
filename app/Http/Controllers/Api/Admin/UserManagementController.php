@@ -31,6 +31,7 @@ class UserManagementController extends Controller
             ->leftJoin('beauty_clinic_info as bci', 'bci.user_id', '=', 'u.id')
             ->leftJoin('medical_centers_info as mci', 'mci.user_id', '=', 'u.id')
             ->leftJoin('labs_info as li', 'li.user_id', '=', 'u.id')
+            ->leftJoin('pharmacies_info as pha', 'pha.user_id', '=', 'u.id')
             ->select(
                 'u.id',
                 'u.name',
