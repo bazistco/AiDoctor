@@ -398,6 +398,7 @@ class UserManagementController extends Controller
 
         $query->orderBy('u.id', 'desc');
 
+        dd($query->toRawSql());
         $paginated = $query->paginate($perPage);
 
         $formattedData = collect($paginated->items())->map(function ($row) {
