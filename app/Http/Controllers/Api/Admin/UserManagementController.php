@@ -243,9 +243,9 @@ class UserManagementController extends Controller
                 'national_code_col'   => null,
             ],
             'pharmacy' => [
-                'doc_status_col'      => 'mci.document_status', // چون در medical_centers_info ذخیره می‌شود
-                'image_col'           => 'mci.image',
-                'avatar_verified_col' => 'mci.is_avatar_verified',
+                'doc_status_col'      => 'pha.document_status', // چون در medical_centers_info ذخیره می‌شود
+                'image_col'           => 'pha.image',
+                'avatar_verified_col' => 'pha.is_avatar_verified',
                 'national_code_col'   => null,
             ],
             'lab' => [
