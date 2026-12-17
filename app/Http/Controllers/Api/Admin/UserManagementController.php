@@ -108,7 +108,8 @@ class UserManagementController extends Controller
         $displayAvatar = match ($user->role) {
             'doctor'                   => $user->doctor_image_url ?? $user->avatar,
             'beauty_clinic'            => $beautyImageUrl ?? $user->avatar,
-            'medical_center', 'pharmacy' => $mcImageUrl ?? $user->avatar,
+            'medical_center'=> $mcImageUrl ?? $user->avatar,
+            'pharmacy' => $phaImageUrl ?? $user->avatar,
             'lab'                      => $labImageUrl ?? $user->avatar,
             default                    => $user->avatar,
         };
@@ -116,7 +117,8 @@ class UserManagementController extends Controller
         $documentStatus = match ($user->role) {
             'doctor'                     => $user->doctor_document_status ?? 'not_uploaded',
             'beauty_clinic'              => $user->beauty_document_status ?? 'not_uploaded',
-            'medical_center', 'pharmacy' => $user->mc_document_status ?? 'not_uploaded',
+            'medical_center' => $user->mc_document_status ?? 'not_uploaded',
+            'pharmacy' => $user->pha_document_status ?? 'not_uploaded',
             'lab'                        => $user->lab_document_status ?? 'not_uploaded',
             default                      => null,
         };
@@ -124,7 +126,8 @@ class UserManagementController extends Controller
         $isAvatarVerified = match ($user->role) {
             'doctor'                     => (bool) ($user->doctor_avatar_verified ?? false),
             'beauty_clinic'              => (bool) ($user->beauty_avatar_verified ?? false),
-            'medical_center', 'pharmacy' => (bool) ($user->mc_avatar_verified ?? false),
+            'medical_center' => (bool) ($user->mc_avatar_verified ?? false),
+            'pharmacy' => (bool) ($user->pha_avatar_verified ?? false),
             'lab'                        => (bool) ($user->lab_avatar_verified ?? false),
             default                      => false,
         };
