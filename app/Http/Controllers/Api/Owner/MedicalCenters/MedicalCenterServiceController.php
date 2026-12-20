@@ -179,4 +179,43 @@ class MedicalCenterServiceController extends Controller
 
         return $this->success(null, 'خدمت حذف شد');
     }
+    public function toggle(int $id)
+    {
+        $service = DB::table('medical_center_services')
+            ->where('medical_center_id', auth()->user()->id)
+            ->where('id', $id)
+            ->first();
+
+        if (!$service) {
+            return $this->error('خدمت یافت نشد', 404);
+        }
+
+        $newStatus = $service->status ? 0 : 1;
+
+        DB::table('medical_center_services')
+            ->where('id', $id)
+            ->where('medical_center_id', auth()->user()->id)
+            ->update([
+                'status' => $newStatus,
+                'updated_at' => now(),
+            ]);
+
+        $updatedService = DB::table('medical_center_services')
+            ->join('medical_services', 'medical_center_services.medical_service_id', '=', 'medical_services.id')
+            ->where('medical_center_services.medical_center_id', auth()->user()->id)
+            ->where('medical_center_services.id', $id)
+            ->select(
+                'medical_center_services.*',
+                'medical_services.name as service_name',
+                'medical_services.slug as service_slug'
+            )
+            ->first();
+
+        $updatedService->price = (int) ($updatedService->price / 10);
+
+        $message = $newStatus ? 'خدمت فعال شد' : 'خدمت غیرفعال شد';
+
+        return $this->success($updatedService, $message);
+    }
+
 }

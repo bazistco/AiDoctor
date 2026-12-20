@@ -243,6 +243,7 @@ Route::prefix('medical-center')->name('medical_center.')->group(function () {
         Route::get('/services/{id}', [MedicalCenterServiceController::class, 'show'])->name('services.show');
         Route::put('/services/{id}', [MedicalCenterServiceController::class, 'update'])->name('services.update');
         Route::delete('/services/{id}', [MedicalCenterServiceController::class, 'destroy'])->name('services.destroy');
+        Route::patch('services/{id}/toggle', [MedicalCenterServiceController::class, 'toggle']);
 
         // Requests
         Route::get('/requests', [MedicalCenterRequestController::class, 'index'])->name('requests.index');
