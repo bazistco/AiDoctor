@@ -49,7 +49,7 @@ class MedicalCenterServiceController extends Controller
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'date' => 'nullable|date',
-            'active' => 'sometimes|in:0,1',
+            'active' => ['sometimes', 'boolean'],
         ]);
 
         if ($validator->fails()) {
@@ -117,7 +117,7 @@ class MedicalCenterServiceController extends Controller
             'description' => 'nullable|string',
             'price' => 'sometimes|numeric|min:0',
             'date' => 'nullable|date',
-            'active' => 'sometimes|in:0,1',
+            'active' => ['sometimes', 'boolean'],
         ]);
 
         if ($validator->fails()) {
