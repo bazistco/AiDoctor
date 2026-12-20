@@ -13,6 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -138,24 +139,72 @@ class MedicalCenterProfileController extends Controller
     {
         $centerId = $this->resolveMedicalCenterId($request);
 
-        $validator = Validator::make($request->all(), [
-            'name'    => 'sometimes|required|string|max:255',
-            'image'   => 'nullable|string|max:255',
-            'lat'     => 'nullable|numeric',
-            'lng'     => 'nullable|numeric',
-            'address' => 'nullable|string',
-        ]);
+        $rules = [
+            'name'                  => 'sometimes|required|string|max:255',
+            'phone'                 => 'nullable|string|max:30',
+            'license_number'        => 'nullable|string|max:100',
+            'technical_manager'     => 'nullable|string|max:255',
+            'work_hours'            => 'nullable|string|max:255',
+            'address'               => 'nullable|string|max:1000',
+            'description'           => 'nullable|string|max:2000',
+            'home_acceptance'       => 'nullable|in:0,1',
+            'in_person_acceptance'  => 'nullable|in:0,1',
+            'status'                => 'nullable|in:0,1',
+            'lat'                   => 'nullable|numeric',
+            'lng'                   => 'nullable|numeric',
+            'remove_image'          => 'nullable|in:0,1,true,false',
+        ];
+
+        if ($request->hasFile('image')) {
+            $rules['image'] = 'nullable|image|mimes:jpeg,png,jpg,webp|max:4096';
+        } else {
+            $rules['image'] = 'nullable|string|max:255';
+        }
+
+        $validator = Validator::make($request->all(), $rules);
 
         if ($validator->fails()) {
             return $this->error('داده‌های ورودی نامعتبر است', 422, $validator->errors());
         }
 
-        DB::table('medical_centers_info')
-            ->where('user_id', $centerId)
-            ->update($validator->validated());
+        $validated = $validator->validated();
+        unset($validated['image'], $validated['remove_image']);
 
-        return $this->success(null, 'پروفایل مرکز درمانی بروزرسانی شد');
+        $existing = DB::table('medical_centers_info')->where('user_id', $centerId)->first();
+
+        // مدیریت آپلود یا حذف تصویر پروفایل روی دیسک public
+        if ($request->hasFile('image')) {
+            if ($existing && !empty($existing->image) && !str_starts_with($existing->image, 'http')) {
+                Storage::disk('public')->delete($existing->image);
+            }
+            $validated['image'] = $request->file('image')->store("medical_centers/avatars/{$centerId}", 'public');
+
+            if (Schema::hasColumn('medical_centers_info', 'is_avatar_verified')) {
+                $validated['is_avatar_verified'] = 0;
+            }
+        } elseif (filter_var($request->input('remove_image'), FILTER_VALIDATE_BOOLEAN)) {
+            if ($existing && !empty($existing->image) && !str_starts_with($existing->image, 'http')) {
+                Storage::disk('public')->delete($existing->image);
+            }
+            $validated['image'] = null;
+        }
+
+        // فیلتر کردن کلیدها بر اساس ستون‌های واقعی موجود در جدول medical_centers_info
+        $tableColumns = Schema::getColumnListing('medical_centers_info');
+        $updateData = array_intersect_key($validated, array_flip($tableColumns));
+
+        if (in_array('updated_at', $tableColumns, true)) {
+            $updateData['updated_at'] = now();
+        }
+
+        DB::table('medical_centers_info')->updateOrInsert(
+            ['user_id' => $centerId],
+            $updateData
+        );
+
+        return $this->show($request);
     }
+
 
     public function dashboard(Request $request)
     {
