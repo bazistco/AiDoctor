@@ -27,7 +27,7 @@ class MedicalCenterServiceController extends Controller
         $services = DB::table('medical_center_services')
             ->join('medical_services', 'medical_center_services.medical_service_id', '=', 'medical_services.id')
             ->where('medical_center_services.medical_center_id', auth()->user()->id)
-            ->where('medical_center_services.status', 1)
+//            ->where('medical_center_services.status', 1)
             ->select(
                 'medical_center_services.*',
                 'medical_services.name as service_name',
