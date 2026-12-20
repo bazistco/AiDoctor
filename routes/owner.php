@@ -217,7 +217,7 @@ Route::prefix('medical-center')->name('medical_center.')->group(function () {
         });
 
 // پرداخت حق اشتراک مرکز درمانی (reason_id = 14)
-        Route::post('/subscription/pay', [MedicalCenterProfileController::class, 'paySubscriptionFee']);
+        Route::post('/pay-subscription-fee', [MedicalCenterProfileController::class, 'paySubscriptionFee']);
 
         Route::get('/dashboard', [MedicalCenterProfileController::class, 'dashboard']);
         Route::post('/toggle-status', [MedicalCenterProfileController::class, 'toggleStatus']);
