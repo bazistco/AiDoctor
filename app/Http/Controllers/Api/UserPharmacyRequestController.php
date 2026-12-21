@@ -26,7 +26,7 @@ class UserPharmacyRequestController extends Controller
     public function flowConfig()
     {
         // می‌توانید این مقادیر را از config/pharmacy.php یا دیتابیس (جدول settings) بخوانید
-        $enableStep = (bool) config('pharmacy.enable_step_mode', true);
+        $enableStep = (bool) config('pharmacy.enable_step_mode', false);
         $enableList = (bool) config('pharmacy.enable_list_mode', true);
 
         $availableModes = [];
