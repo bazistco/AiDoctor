@@ -23,17 +23,40 @@ class UserPharmacyRequestController extends Controller
     /**
      * دریافت حالت نمایش کلی صفحه داروخانه (step یا list)
      */
-    public function pharmacyFlowConfig()
+    public function flowConfig()
     {
-        $mode = config('app.pharmacy_flow_mode', 'step'); // 'step' | 'list'
+        // می‌توانید این مقادیر را از config/pharmacy.php یا دیتابیس (جدول settings) بخوانید
+        $enableStep = (bool) config('pharmacy.enable_step_mode', true);
+        $enableList = (bool) config('pharmacy.enable_list_mode', true);
+
+        $availableModes = [];
+        if ($enableStep) {
+            $availableModes[] = 'step';
+        }
+        if ($enableList) {
+            $availableModes[] = 'list';
+        }
+
+        // جلوگیری از خالی ماندن آرایه در صورت غیرفعال شدن هر دو در تنظیمات
+        if (empty($availableModes)) {
+            $availableModes = ['step'];
+        }
+
+        $defaultMode = config('pharmacy.default_mode', 'list');
+        if (!in_array($defaultMode, $availableModes, true)) {
+            $defaultMode = $availableModes[0];
+        }
 
         return response()->json([
-            'status' => 'success',
-            'data'   => [
-                'mode' => $mode,
+            'status' => true,
+            'data' => [
+                'available_modes' => $availableModes,
+                'default_mode' => $defaultMode,
+                'can_toggle' => count($availableModes) > 1,
             ],
         ]);
     }
+
 
     /**
      * دریافت لیست داروخانه‌ها همراه با شهر، استان و نظرات نمونه
