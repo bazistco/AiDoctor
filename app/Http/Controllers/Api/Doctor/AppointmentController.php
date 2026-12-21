@@ -873,23 +873,6 @@ class AppointmentController
                 'message' => 'نوبت یافت نشد',
             ], 404);
         }
-
-        // ۱. ابتدا بررسی وضعیت نوبت قبل از ارسال اعلان
-        if ($appointment->status !== 'booked') {
-            return response()->json([
-                'status'  => false,
-                'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
-            ], 400);
-        }
-
-        // ۲. تغییر وضعیت به done در دیتابیس
-        DB::table('appointment_slots')
-            ->where('id', $appointmentId)
-            ->update([
-                'status'     => 'done',
-                'updated_at' => now(),
-            ]);
-
         // ۳. ارسال اعلان به بیمار پس از تکمیل قطعی نوبت
         if (!empty($appointment->patient_id)) {
             $patient = DB::table('users')
@@ -908,6 +891,27 @@ class AppointmentController
                 );
             }
         }
+        return response()->json([
+            'status'  => false,
+            'message' => 'تست',
+        ], 400);
+        // ۱. ابتدا بررسی وضعیت نوبت قبل از ارسال اعلان
+        if ($appointment->status !== 'booked') {
+            return response()->json([
+                'status'  => false,
+                'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
+            ], 400);
+        }
+
+        // ۲. تغییر وضعیت به done در دیتابیس
+        DB::table('appointment_slots')
+            ->where('id', $appointmentId)
+            ->update([
+                'status'     => 'done',
+                'updated_at' => now(),
+            ]);
+
+
 
         return response()->json([
             'status'  => true,
