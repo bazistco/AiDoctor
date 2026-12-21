@@ -10,84 +10,65 @@ use Carbon\Carbon;
 
 class ReviewController extends Controller
 {
-    public function getDoctorReviewInfo(Request $request, $appointmentId)
+    public function getReviewInfo(Request $request, string $orderType, $orderId)
     {
         try {
-            $userId = $request->user()->id;
+            $allowedTypes = ['doctor', 'lab', 'pharmacy', 'nurse', 'beauty_clinic'];
 
-            if (!is_numeric($appointmentId)) {
+            if (!in_array($orderType, $allowedTypes, true)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'شناسه نوبت نامعتبر است.',
+                    'message' => 'نوع سرویس نامعتبر است.',
                 ], 422);
             }
 
-            // ۱. دریافت اطلاعات نوبت و پزشک (منطبق با ساختار getHomeData)
-            $slot = DB::table('appointment_slots')
-                ->join('users as doctor_user', 'appointment_slots.doctor_id', '=', 'doctor_user.id')
-                ->join('doctor_info', 'doctor_user.id', '=', 'doctor_info.user_id')
-                ->leftJoin('specialties', 'doctor_info.specialty_id', '=', 'specialties.id')
-                ->where('appointment_slots.id', (int) $appointmentId)
-                ->where('appointment_slots.patient_id', $userId)
-                ->select(
-                    'appointment_slots.id',
-                    'appointment_slots.slot_date',
-                    'appointment_slots.start_time',
-                    'appointment_slots.status',
-                    'appointment_slots.doctor_id',
-                    'doctor_user.name as doctor_name',
-                    'doctor_user.gender as doctor_gender',
-                    'doctor_info.image_url as doctor_image',
-                    'specialties.name as specialty_name'
-                )
-                ->first();
-
-            if (!$slot) {
+            if (!is_numeric($orderId)) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'نوبت مورد نظر یافت نشد یا متعلق به شما نیست.',
+                    'message' => 'شناسه سفارش نامعتبر است.',
+                ], 422);
+            }
+
+            $userId = $request->user()->id;
+            $orderId = (int) $orderId;
+            $orderData = null;
+
+            switch ($orderType) {
+                case 'doctor':
+                    $orderData = $this->resolveDoctorOrder($orderId, $userId);
+                    break;
+
+                case 'lab':
+                case 'pharmacy':
+                case 'nurse':
+                case 'beauty_clinic':
+                    // TODO: پس از ارسال ساختار جداول هر سرویس، متد resolve مربوطه اینجا اضافه می‌شود
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'ثبت نظر برای این سرویس به‌زودی فعال می‌شود.',
+                    ], 501);
+            }
+
+            if (!$orderData) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'سفارش مورد نظر یافت نشد یا متعلق به شما نیست.',
                 ], 404);
             }
 
-            // ۲. بررسی تکمیل شدن نوبت (دقیقاً مشابه منطق storeReview)
-            $isCompleted = (
-                $slot->status === 'completed' ||
-                $slot->status == 3 ||
-                $slot->status === 'done'
-            );
-
-            // ۳. بررسی وجود نظر قبلی در جدول reviews
+            // بررسی وجود نظر قبلی در جدول reviews (یکسان برای همه سرویس‌ها)
             $existingReview = DB::table('reviews')
-                ->where('order_type', 'doctor')
-                ->where('order_id', $slot->id)
+                ->where('order_type', $orderType)
+                ->where('order_id', $orderId)
                 ->select('id', 'rating', 'comment', 'created_at')
                 ->first();
-
-            // ۴. ساخت آدرس تصویر پزشک (با fallback مشابه getHomeData)
-            if ($slot->doctor_image) {
-                $doctorImage = asset('storage/' . $slot->doctor_image);
-            } else {
-                $doctorImage = $slot->doctor_gender == 1
-                    ? 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png'
-                    : 'https://app.mediraai.com/doc-Photoroom.png';
-            }
 
             return response()->json([
                 'success' => true,
                 'data'    => [
-                    'appointment' => [
-                        'id'             => (int) $slot->id,
-                        'doctor_id'      => (int) $slot->doctor_id,
-                        'doctor_name'    => $slot->doctor_name,
-                        'doctor_image'   => $doctorImage,
-                        'specialty_name' => $slot->specialty_name,
-                        'date'           => $slot->slot_date,
-                        'time'           => $slot->start_time,
-                        'status'         => $slot->status,
-                        'is_completed'   => $isCompleted,
-                    ],
+                    'order'           => $orderData,
                     'has_reviewed'    => $existingReview !== null,
-                    'can_review'      => $isCompleted && $existingReview === null,
+                    'can_review'      => $orderData['is_completed'] && $existingReview === null,
                     'existing_review' => $existingReview ? [
                         'id'         => (int) $existingReview->id,
                         'rating'     => (int) $existingReview->rating,
@@ -100,11 +81,68 @@ class ReviewController extends Controller
         } catch (\Exception $e) {
             return response()->json([
                 'success' => false,
-                'message' => 'خطا در دریافت اطلاعات نوبت',
+                'message' => 'خطا در دریافت اطلاعات سفارش',
                 'error'   => $e->getMessage(),
             ], 500);
         }
     }
+
+    /**
+     * استخراج اطلاعات استاندارد نوبت پزشک
+     */
+    private function resolveDoctorOrder(int $orderId, int $userId): ?array
+    {
+        $slot = DB::table('appointment_slots')
+            ->join('users as doctor_user', 'appointment_slots.doctor_id', '=', 'doctor_user.id')
+            ->join('doctor_info', 'doctor_user.id', '=', 'doctor_info.user_id')
+            ->leftJoin('specialties', 'doctor_info.specialty_id', '=', 'specialties.id')
+            ->where('appointment_slots.id', $orderId)
+            ->where('appointment_slots.patient_id', $userId)
+            ->select(
+                'appointment_slots.id',
+                'appointment_slots.slot_date',
+                'appointment_slots.start_time',
+                'appointment_slots.status',
+                'appointment_slots.doctor_id',
+                'doctor_user.name as doctor_name',
+                'doctor_user.gender as doctor_gender',
+                'doctor_info.image_url as doctor_image',
+                'specialties.name as specialty_name'
+            )
+            ->first();
+
+        if (!$slot) {
+            return null;
+        }
+
+        $isCompleted = (
+            $slot->status === 'completed' ||
+            $slot->status == 3 ||
+            $slot->status === 'done'
+        );
+
+        if ($slot->doctor_image) {
+            $providerImage = asset('storage/' . $slot->doctor_image);
+        } else {
+            $providerImage = $slot->doctor_gender == 1
+                ? 'https://app.mediraai.com/gqLysliLIWKVmOqsZXUmDDw70YsfpHBPCAlj1IKs.png'
+                : 'https://app.mediraai.com/doc-Photoroom.png';
+        }
+
+        return [
+            'id'                => (int) $slot->id,
+            'type'              => 'doctor',
+            'provider_id'       => (int) $slot->doctor_id,
+            'provider_name'     => $slot->doctor_name,
+            'provider_subtitle' => $slot->specialty_name,
+            'provider_image'    => $providerImage,
+            'date'              => $slot->slot_date,
+            'time'              => $slot->start_time,
+            'status'            => $slot->status,
+            'is_completed'      => $isCompleted,
+        ];
+    }
+
 
     public function getProviderReviews(Request $request)
     {
