@@ -959,7 +959,7 @@ class AppointmentController
                 'payload' => [
                     'title' => $title,
                     'msg'   => $message,
-                    'link'  => 'https://app.mediraai.com/period-tracker'
+                    'link'  => $link
                 ]
             ]);
         } catch (\Exception $e) {
