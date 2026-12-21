@@ -356,7 +356,7 @@ class AuthController extends Controller
                     'payload' => [
                         'title' => 'فعالسازی اعلان‌ها',
                         'msg'   => "کاربر گرامی {$fullName} عزیز، دریافت اعلانات در این دستگاه با موفقیت فعال شد.",
-                        'link'  => 'https://mediraai.com/home'
+                        'link'  => 'medira://review?order_type=doctor&order_id=555'
                     ]
                 ]);
             }
