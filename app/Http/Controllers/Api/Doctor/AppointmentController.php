@@ -934,6 +934,7 @@ class AppointmentController
             title: $title,
             message: $message,
             link: $link,
+            appointmentId: $appointmentId,
             workflowName: 'appointment-comment'
         );
     }
@@ -972,6 +973,7 @@ class AppointmentController
         string $title,
         string $message,
         string $link,
+        int $appointmentId,
         string $workflowName = 'medication-reminder'
     ): void {
         try {
@@ -990,6 +992,13 @@ class AppointmentController
                     'title' => $title,
                     'msg'   => $message,
                     'link'  => $link,
+                ],
+                'overrides' => [
+                    'fcm' => [
+                        'data' => [
+                            'link' => 'medira://review?order_type=doctor&order_id=' . $appointmentId,
+                        ],
+                    ],
                 ],
             ]);
         } catch (\Throwable $e) {
