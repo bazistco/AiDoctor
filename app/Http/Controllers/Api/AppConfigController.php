@@ -9,7 +9,7 @@ class AppConfigController extends Controller
 {
     public function index(Request $request)
     {
-        $subscriptionsEnabled = true;
+        $subscriptionsEnabled = false;
 
         $user = $request->user();
         $phone = $user?->phone ??  '';
