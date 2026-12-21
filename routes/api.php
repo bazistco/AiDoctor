@@ -558,7 +558,7 @@ Route::group(['prefix' => 'user'],function (){
          Route::get('/orders', [\App\Http\Controllers\Api\UserOrderController::class,'index' ]);
          Route::get('/finance_orders', [\App\Http\Controllers\Api\UserOrderController::class,'getUserOrders' ]);
 
-         Route::get('/pharmacy-flow/config', [UserPharmacyRequestController::class, 'pharmacyFlowConfig']);
+         Route::get('/pharmacy-flow/config', [UserPharmacyRequestController::class, 'flowConfig']);
          Route::get('/pharmacies', [UserPharmacyRequestController::class, 'pharmacies']);
          Route::post('/pharmacy-requests', [UserPharmacyRequestController::class, 'storeRequest']);
          Route::get('pharmacy-requests/{id}', [UserPharmacyRequestController::class, 'show']);
