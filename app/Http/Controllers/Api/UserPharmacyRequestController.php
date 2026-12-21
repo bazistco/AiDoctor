@@ -38,8 +38,13 @@ class UserPharmacyRequestController extends Controller
     /**
      * دریافت لیست داروخانه‌ها همراه با شهر، استان و نظرات نمونه
      */
+    /**
+     * دریافت لیست داروخانه‌ها همراه با شهر، استان و نظرات نمونه
+     */
     public function pharmacies()
     {
+        $defaultImage = 'https://api.mediraai.com/clinic.jpg';
+
         $pharmacies = DB::table('pharmacies_info as p')
             ->join('users as u', 'p.user_id', '=', 'u.id')
             ->leftJoin('provinces as pr', 'u.province_id', '=', 'pr.id')
@@ -50,6 +55,7 @@ class UserPharmacyRequestController extends Controller
                 'p.id',
                 'p.name',
                 'p.image',
+                'p.is_avatar_verified',
                 'p.address',
                 'p.lat',
                 'p.lng',
@@ -61,11 +67,16 @@ class UserPharmacyRequestController extends Controller
             ])
             ->orderByDesc('p.avg_score')
             ->get()
-            ->map(function ($pharmacy) {
+            ->map(function ($pharmacy) use ($defaultImage) {
+                $isVerified = (int) ($pharmacy->is_avatar_verified ?? 0) === 1;
+                $image = ($isVerified && !empty($pharmacy->image))
+                    ? asset('storage/' . $pharmacy->image)
+                    : $defaultImage;
+
                 return [
                     'id'            => $pharmacy->id,
                     'name'          => $pharmacy->name,
-                    'image'         => $pharmacy->image ? asset('storage/' . $pharmacy->image) : null,
+                    'image'         => $image,
                     'address'       => $pharmacy->address,
                     'province'      => $pharmacy->province,
                     'city'          => $pharmacy->city,
