@@ -927,7 +927,7 @@ class AppointmentController
         $title   = "⭐ ثبت نظر برای ویزیت دکتر {$doctorName}";
         $message = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
         $link    = "medira://review?order_type=doctor&order_id={$appointmentId}";
-
+         $web_link ="/review?order_type=doctor&order_id={$appointmentId}";
 //        $this->sendInAppNotification($subscriberId, $title, $message, $link);
         $this->triggerNovuEvent(
             subscriberId: $subscriberId,
@@ -935,6 +935,7 @@ class AppointmentController
             message: $message,
             link: $link,
             appointmentId: $appointmentId,
+            weblink: $web_link,
             workflowName: 'appointment-comment'
         );
     }
@@ -974,6 +975,7 @@ class AppointmentController
         string $message,
         string $link,
         int $appointmentId,
+        string $weblink,
         string $workflowName = 'medication-reminder'
     ): void {
         try {
@@ -992,6 +994,7 @@ class AppointmentController
                     'title' => $title,
                     'msg'   => $message,
                     'link'  => $link,
+                    'web_route' => $weblink,
                 ],
                 'overrides' => [
                     'fcm' => [
