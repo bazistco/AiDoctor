@@ -875,6 +875,21 @@ class AppointmentController
             'message' => 'نوبت یافت نشد',
         ], 404);
     }
+    // فقط نوبت‌های booked قابل تغییر به done هستند
+    if ($appointment->status !== 'booked') {
+        return response()->json([
+            'status' => false,
+            'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
+        ], 400);
+    }
+
+    DB::table('appointment_slots')
+        ->where('id', $appointmentId)
+        ->update([
+            'status' => 'done',
+            'updated_at' => now(),
+        ]);
+
     if (!empty($appointment->patient_id)) {
         $patient = DB::table('users')
             ->where('id', $appointment->patient_id)
@@ -892,27 +907,6 @@ class AppointmentController
             );
         }
     }
-    return response()->json([
-        'status' => false,
-        'message' => 'تست ارسال پیام',
-    ], 400);
-
-    // فقط نوبت‌های booked قابل تغییر به done هستند
-    if ($appointment->status !== 'booked') {
-        return response()->json([
-            'status' => false,
-            'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
-        ], 400);
-    }
-
-    DB::table('appointment_slots')
-        ->where('id', $appointmentId)
-        ->update([
-            'status' => 'done',
-            'updated_at' => now(),
-        ]);
-
-
     return response()->json([
         'status' => true,
         'message' => 'وضعیت نوبت به ویزیت شده تغییر یافت',
