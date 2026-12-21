@@ -858,121 +858,115 @@ class AppointmentController
         ]);
     }
     public function markAppointmentAsDone(Request $request, int $appointmentId): JsonResponse
-    {
-        $doctor   = $request->user();
-        $doctorId = $doctor->id;
+{
+    $doctorId = $request->user()->id;
 
-        $appointment = DB::table('appointment_slots')
-            ->where('id', $appointmentId)
-            ->where('doctor_id', $doctorId)
+    $doctor=$request->user();
+
+    // بررسی وجود نوبت و تعلق آن به دکتر
+    $appointment = DB::table('appointment_slots')
+        ->where('id', $appointmentId)
+        ->where('doctor_id', $doctorId)
+        ->first();
+
+    if (!$appointment) {
+        return response()->json([
+            'status' => false,
+            'message' => 'نوبت یافت نشد',
+        ], 404);
+    }
+    if (!empty($appointment->patient_id)) {
+        $patient = DB::table('users')
+            ->where('id', $appointment->patient_id)
+            ->whereNotNull('novu_subscriber_id')
+            ->where('novu_subscriber_id', '!=', '')
+            ->select(['id', 'name', 'novu_subscriber_id'])
             ->first();
 
-        if (!$appointment) {
-            return response()->json([
-                'status'  => false,
-                'message' => 'نوبت یافت نشد',
-            ], 404);
+        if ($patient) {
+            $this->sendAppointmentCommentReminder(
+                subscriberId: (string) $patient->novu_subscriber_id,
+                userName: $patient->name ?? 'کاربر',
+                doctorName: $doctor->name ?? 'پزشک',
+                appointmentId: $appointmentId
+            );
         }
-        // ۳. ارسال اعلان به بیمار پس از تکمیل قطعی نوبت
-        if (!empty($appointment->patient_id)) {
-            $patient = DB::table('users')
-                ->where('id', $appointment->patient_id)
-                ->whereNotNull('novu_subscriber_id')
-                ->where('novu_subscriber_id', '!=', '')
-                ->select(['id', 'name', 'novu_subscriber_id'])
-                ->first();
+    }
+    return response()->json([
+        'status' => false,
+        'message' => 'تست ارسال پیام',
+    ], 400);
 
-            if ($patient) {
-                $this->sendAppointmentCommentReminder(
-                    subscriberId: (string) $patient->novu_subscriber_id,
-                    userName: $patient->name ?? 'کاربر',
-                    doctorName: $doctor->name ?? 'پزشک',
-                    appointmentId: $appointmentId
-                );
-            }
-        }
+    // فقط نوبت‌های booked قابل تغییر به done هستند
+    if ($appointment->status !== 'booked') {
         return response()->json([
-            'status'  => false,
-            'message' => 'تست',
+            'status' => false,
+            'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
         ], 400);
-        // ۱. ابتدا بررسی وضعیت نوبت قبل از ارسال اعلان
-        if ($appointment->status !== 'booked') {
-            return response()->json([
-                'status'  => false,
-                'message' => 'فقط نوبت‌های رزرو شده قابل تکمیل هستند',
-            ], 400);
-        }
-
-        // ۲. تغییر وضعیت به done در دیتابیس
-        DB::table('appointment_slots')
-            ->where('id', $appointmentId)
-            ->update([
-                'status'     => 'done',
-                'updated_at' => now(),
-            ]);
-
-
-
-        return response()->json([
-            'status'  => true,
-            'message' => 'وضعیت نوبت به ویزیت شده تغییر یافت',
-        ]);
     }
 
+    DB::table('appointment_slots')
+        ->where('id', $appointmentId)
+        ->update([
+            'status' => 'done',
+            'updated_at' => now(),
+        ]);
+
+
+    return response()->json([
+        'status' => true,
+        'message' => 'وضعیت نوبت به ویزیت شده تغییر یافت',
+    ]);
+}
     private function sendAppointmentCommentReminder(
         string $subscriberId,
         string $userName,
         string $doctorName,
         int $appointmentId
     ): void {
-        $title    = "⭐ ثبت نظر برای ویزیت دکتر {$doctorName}";
-        $message  = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
-        $deepLink = "medira://review?order_type=doctor&order_id={$appointmentId}";
-        $webLink  = "/review?order_type=doctor&order_id={$appointmentId}";
+        $title   = "⭐ ثبت نظر برای ویزیت دکتر {$doctorName}";
+        $message = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
+        $link    = "medira://review?order_type=doctor&order_id={$appointmentId}";
 
-        $this->sendInAppNotification($subscriberId, $title, $message, $deepLink, $webLink);
+//        $this->sendInAppNotification($subscriberId, $title, $message, $link);
         $this->triggerNovuEvent(
             subscriberId: $subscriberId,
             title: $title,
             message: $message,
-            link: $deepLink,
+            link: $link,
             appointmentId: $appointmentId,
             workflowName: 'appointment-comment'
         );
     }
 
-    private function sendInAppNotification(
-        string $novu_subscriber_id,
-        string $title,
-        string $message,
-        string $link,
-        ?string $webLink = null
-    ): void {
-        try {
-            $novuUrl    = 'http://185.222.163.113:3000/v1/events/trigger';
-            $novuApiKey = config('services.novu.api_key');
+    private function sendInAppNotification($novu_subscriber_id,
+                                           string $title,
+                                           string $message,
+                                           string $link): void
+    {
 
+
+        try {
+            $novuUrl = 'http://185.222.163.113:3000/v1/events/trigger';
+            $novuApiKey = config('services.novu.api_key');
             Http::withHeaders([
                 'Authorization' => 'ApiKey ' . $novuApiKey,
                 'Content-Type'  => 'application/json',
-            ])->timeout(5)->post($novuUrl, [
+            ])->post($novuUrl, [
                 'name' => 'welcome-msg',
-                'to'   => [
-                    'subscriberId' => $novu_subscriber_id,
+                'to' => [
+                    'subscriberId' => $novu_subscriber_id
                 ],
                 'payload' => [
-                    'title'    => $title,
-                    'msg'      => $message,
-                    'link'     => $link,                   // برای اپ نیتیو / دیپ‌لینک
-                    'web_link' => $webLink ?? $link,       // برای وب و روتر داخلی Capacitor
-                    'cta_text' => 'ثبت نظر ویزیت',
-                ],
+                    'title' => $title,
+                    'msg'   => $message,
+                    'link'  => $link
+                ]
             ]);
-        } catch (\Throwable $e) {
-            Log::error('In-App Notification Error: ' . $e->getMessage());
+        } catch (\Exception $e) {
+            Log::error('Period Notification Error: ' . $e->getMessage());
         }
     }
-
 
     private function triggerNovuEvent(
         string $subscriberId,
