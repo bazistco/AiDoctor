@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Redis;
 
@@ -860,6 +861,8 @@ class AppointmentController
 {
     $doctorId = $request->user()->id;
 
+    $doctor=$request->user();
+
     // بررسی وجود نوبت و تعلق آن به دکتر
     $appointment = DB::table('appointment_slots')
         ->where('id', $appointmentId)
@@ -872,6 +875,27 @@ class AppointmentController
             'message' => 'نوبت یافت نشد',
         ], 404);
     }
+    if (!empty($appointment->patient_id)) {
+        $patient = DB::table('users')
+            ->where('id', $appointment->patient_id)
+            ->whereNotNull('novu_subscriber_id')
+            ->where('novu_subscriber_id', '!=', '')
+            ->select(['id', 'name', 'novu_subscriber_id'])
+            ->first();
+
+        if ($patient) {
+            $this->sendAppointmentCommentReminder(
+                subscriberId: (string) $patient->novu_subscriber_id,
+                userName: $patient->name ?? 'کاربر',
+                doctorName: $doctor->name ?? 'پزشک',
+                appointmentId: $appointmentId
+            );
+        }
+    }
+    return response()->json([
+        'status' => false,
+        'message' => 'تست ارسال پیام',
+    ], 400);
 
     // فقط نوبت‌های booked قابل تغییر به done هستند
     if ($appointment->status !== 'booked') {
@@ -888,10 +912,62 @@ class AppointmentController
             'updated_at' => now(),
         ]);
 
+
     return response()->json([
         'status' => true,
         'message' => 'وضعیت نوبت به ویزیت شده تغییر یافت',
     ]);
 }
+    private function sendAppointmentCommentReminder(
+        string $subscriberId,
+        string $userName,
+        string $doctorName,
+        int $appointmentId
+    ): void {
+        $title   = "⭐ ثبت نظر برای ویزیت دکتر {$doctorName}";
+        $message = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
+        $link    = "medira://appointment/comment?appointment_id={$appointmentId}";
+
+        $this->triggerNovuEvent(
+            subscriberId: $subscriberId,
+            title: $title,
+            message: $message,
+            link: $link,
+            workflowName: 'appointment-comment'
+        );
+    }
+
+    private function triggerNovuEvent(
+        string $subscriberId,
+        string $title,
+        string $message,
+        string $link,
+        string $workflowName = 'medication-reminder'
+    ): void {
+        try {
+            $novuUrl    = 'http://185.222.163.113:3000/v1/events/trigger';
+            $novuApiKey = config('services.novu.api_key');
+
+            Http::withHeaders([
+                'Authorization' => 'ApiKey ' . $novuApiKey,
+                'Content-Type'  => 'application/json',
+            ])->timeout(5)->post($novuUrl, [
+                'name' => $workflowName,
+                'to'   => [
+                    'subscriberId' => $subscriberId,
+                ],
+                'payload' => [
+                    'title' => $title,
+                    'msg'   => $message,
+                    'link'  => $link,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error("Novu Trigger Error ({$workflowName}): " . $e->getMessage(), [
+                'subscriber_id' => $subscriberId,
+            ]);
+        }
+    }
+
 
 }
