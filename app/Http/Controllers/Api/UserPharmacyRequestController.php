@@ -25,7 +25,7 @@ class UserPharmacyRequestController extends Controller
      */
     public function pharmacyFlowConfig()
     {
-        $mode = config('app.pharmacy_flow_mode', 'list'); // 'step' | 'list'
+        $mode = config('app.pharmacy_flow_mode', 'step'); // 'step' | 'list'
 
         return response()->json([
             'status' => 'success',
