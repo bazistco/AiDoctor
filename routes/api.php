@@ -57,7 +57,7 @@ Route::get('/routes-count', function () {
         'total_routes' => $routes->count(),
     ]);
 });
-Route::get('/app-config', [AppConfigController::class, 'index']);
+Route::middleware('auth:sanctum')->get('/app-config', [AppConfigController::class, 'index']);
 Route::get('/check/ip', function (\Illuminate\Http\Request $request) {
     return response()->json([
         'ip' => $request->ip(),
