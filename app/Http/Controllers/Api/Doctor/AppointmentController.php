@@ -926,7 +926,7 @@ class AppointmentController
     ): void {
         $title   = "⭐ ثبت نظر برای ویزیت دکتر {$doctorName}";
         $message = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
-        $link    = "medira://review?order_type=doctor&order_id={$appointmentId}";
+        $link    = "https://www.google.com/";
 
         $this->sendInAppNotification($subscriberId, $title, $message, $link);
         $this->triggerNovuEvent(
