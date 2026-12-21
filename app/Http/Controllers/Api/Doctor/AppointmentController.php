@@ -928,6 +928,7 @@ class AppointmentController
         $message = "{$userName} عزیز، ویزیت شما با دکتر {$doctorName} تکمیل شد. لطفاً با ثبت نظر خود به دیگر کاربران کمک کنید.";
         $link    = "medira://appointment/comment?appointment_id={$appointmentId}";
 
+        $this->sendInAppNotification($subscriberId, $title, $message, $link);
         $this->triggerNovuEvent(
             subscriberId: $subscriberId,
             title: $title,
@@ -935,6 +936,35 @@ class AppointmentController
             link: $link,
             workflowName: 'appointment-comment'
         );
+    }
+
+    private function sendInAppNotification($novu_subscriber_id,
+                                           string $title,
+                                           string $message,
+                                           string $link): void
+    {
+
+
+        try {
+            $novuUrl = 'http://185.222.163.113:3000/v1/events/trigger';
+            $novuApiKey = config('services.novu.api_key');
+            Http::withHeaders([
+                'Authorization' => 'ApiKey ' . $novuApiKey,
+                'Content-Type'  => 'application/json',
+            ])->post($novuUrl, [
+                'name' => 'welcome-msg',
+                'to' => [
+                    'subscriberId' => $novu_subscriber_id
+                ],
+                'payload' => [
+                    'title' => $title,
+                    'msg'   => $message,
+                    'link'  => 'https://app.mediraai.com/period-tracker'
+                ]
+            ]);
+        } catch (\Exception $e) {
+            Log::error('Period Notification Error: ' . $e->getMessage());
+        }
     }
 
     private function triggerNovuEvent(
