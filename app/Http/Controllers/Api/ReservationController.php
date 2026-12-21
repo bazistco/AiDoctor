@@ -339,6 +339,18 @@ class ReservationController extends Controller
             if (!empty($extraDetail) && is_string($extraDetail)) {
                 $extraDetail = json_decode($extraDetail, true);
             }
+            if (!is_array($extraDetail)) {
+                $extraDetail = [];
+            }
+
+            $isCompleted = ($appointment->status === 'completed' || $appointment->status == 3 || $appointment->status == 'done');
+
+            $hasReview = DB::table('reviews')
+                ->where('order_type', 'doctor')
+                ->where('order_id', $appointment->id)
+                ->exists();
+
+            $extraDetail['canComment'] = $isCompleted && !$hasReview;
 
             // ساختاربندی دیتای خروجی دقیقاً مطابق با اینترفیس DoctorAppointmentDetail در فرانت‌اند
             return response()->json([
