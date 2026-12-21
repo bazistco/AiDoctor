@@ -20,6 +20,86 @@ class UserPharmacyRequestController extends Controller
     {
         $this->financialService = $financialService;
     }
+    /**
+     * دریافت حالت نمایش کلی صفحه داروخانه (step یا list)
+     */
+    public function pharmacyFlowConfig()
+    {
+        $mode = config('app.pharmacy_flow_mode', 'list'); // 'step' | 'list'
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'mode' => $mode,
+            ],
+        ]);
+    }
+
+    /**
+     * دریافت لیست داروخانه‌ها همراه با شهر، استان و نظرات نمونه
+     */
+    public function pharmacies()
+    {
+        $pharmacies = DB::table('pharmacies_info as p')
+            ->join('users as u', 'p.user_id', '=', 'u.id')
+            ->leftJoin('provinces as pr', 'u.province_id', '=', 'pr.id')
+            ->leftJoin('cities as c', 'u.city_id', '=', 'c.id')
+            ->whereNull('u.deleted_at')
+            ->where('p.document_status', 'approved')
+            ->select([
+                'p.id',
+                'p.name',
+                'p.image',
+                'p.address',
+                'p.lat',
+                'p.lng',
+                'p.avg_score',
+                'p.working_hours',
+                'p.phone',
+                'pr.name as province',
+                'c.name as city',
+            ])
+            ->orderByDesc('p.avg_score')
+            ->get()
+            ->map(function ($pharmacy) {
+                return [
+                    'id'            => $pharmacy->id,
+                    'name'          => $pharmacy->name,
+                    'image'         => $pharmacy->image ? asset('storage/' . $pharmacy->image) : null,
+                    'address'       => $pharmacy->address,
+                    'province'      => $pharmacy->province,
+                    'city'          => $pharmacy->city,
+                    'lat'           => $pharmacy->lat !== null ? (float) $pharmacy->lat : null,
+                    'lng'           => $pharmacy->lng !== null ? (float) $pharmacy->lng : null,
+                    'avg_score'     => (float) ($pharmacy->avg_score ?? 0),
+                    'working_hours' => $pharmacy->working_hours,
+                    'phone'         => $pharmacy->phone,
+                    // داده‌های نمونه نظرات
+                    'reviews'       => [
+                        [
+                            'id'            => 1,
+                            'reviewer_name' => 'علی رضایی',
+                            'score'         => 5,
+                            'comment'       => 'برخورد پرسنل بسیار محترمانه بود و تمام اقلام نسخه موجود بود.',
+                        ],
+                        [
+                            'id'            => 2,
+                            'reviewer_name' => 'سارا کریمی',
+                            'score'         => 4,
+                            'comment'       => 'پاسخگویی سریع و منظم.',
+                        ],
+                    ],
+                ];
+            });
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'pharmacies' => $pharmacies,
+            ],
+        ]);
+    }
+
 
     /**
      * لغو درخواست داروخانه توسط کاربر

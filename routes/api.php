@@ -557,12 +557,15 @@ Route::group(['prefix' => 'user'],function (){
          Route::get('/period-tracker/share-link', [PeriodShareController::class, 'activeLink']);
          Route::get('/orders', [\App\Http\Controllers\Api\UserOrderController::class,'index' ]);
          Route::get('/finance_orders', [\App\Http\Controllers\Api\UserOrderController::class,'getUserOrders' ]);
+
+         Route::get('/pharmacy-flow/config', [UserPharmacyRequestController::class, 'pharmacyFlowConfig']);
+         Route::get('/pharmacies', [UserPharmacyRequestController::class, 'pharmacies']);
          Route::post('/pharmacy-requests', [UserPharmacyRequestController::class, 'storeRequest']);
          Route::get('pharmacy-requests/{id}', [UserPharmacyRequestController::class, 'show']);
          Route::post('pharmacy-requests/{id}/pay', [UserPharmacyRequestController::class, 'pay']);
          Route::post('pharmacy-requests/{id}/cancel', [UserPharmacyRequestController::class, 'cancelRequest']);
 
-         Route::get('/reviews/doctor/{appointmentId}', [ReviewController::class, 'getDoctorReviewInfo']);
+//         Route::get('/reviews/doctor/{appointmentId}', [ReviewController::class, 'getDoctorReviewInfo']);
          Route::get('/home-dashboard', [HomeController::class, 'getHomeData']);
          Route::get('/labs/prescription-types', [\App\Http\Controllers\Api\LabController::class, 'getPrescriptionTypes']);
          Route::get('/labs/test-packs', [\App\Http\Controllers\Api\LabController::class, 'getTestPacks']);
