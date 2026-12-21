@@ -11,14 +11,19 @@ class MedicalServiceProviderController extends Controller
 {
     public function activeServices()
     {
+        $phone = (string) ($requestUserPhone = auth()->user()?->phone);
+
         $services = DB::table('service_types')
             ->where('status', 1)
+            ->when(str_starts_with($phone, '0996619'), function ($query) {
+                $query->where('service_key', '<>', 'pharmacy');
+            })
             ->select('id', 'name', 'service_key', 'description')
             ->get();
 
         return response()->json([
             'status' => 'success',
-            'data' => $services
+            'data' => $services,
         ]);
     }
 
