@@ -529,7 +529,7 @@ Route::group(['prefix' => 'user'],function (){
          Route::get('/provider/reviews', [ReviewController::class, 'getProviderReviews']);
 
          Route::get('/providers', [MedicalServiceProviderController::class, 'index']);
-         Route::get('/user/reviews/{orderType}/{orderId}', [ReviewController::class, 'getReviewInfo']);
+         Route::get('/reviews/{orderType}/{orderId}', [ReviewController::class, 'getReviewInfo']);
 
          Route::post('/reviews', [ReviewController::class, 'storeReview']);
 
