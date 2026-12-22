@@ -68,6 +68,14 @@ class UserPharmacyRequestController extends Controller
     {
         $defaultImage = 'https://api.mediraai.com/clinic.jpg';
 
+        // مختصات نمونه در تهران برای داروخانه‌هایی که هنوز lat/lng ندارند
+        $sampleLocations = [
+            ['lat' => 35.7575, 'lng' => 51.4100, 'address' => 'تهران، میدان ونک، خیابان ملاصدرا، پلاک ۴۲'],
+            ['lat' => 35.7219, 'lng' => 51.3347, 'address' => 'تهران، بلوار مرزداران، نرسیده به اشرفی اصفهانی، پلاک ۱۲۸'],
+            ['lat' => 35.7012, 'lng' => 51.3911, 'address' => 'تهران، خیابان انقلاب، نرسیده به میدان ولیعصر، پلاک ۸۵'],
+            ['lat' => 35.7796, 'lng' => 51.4660, 'address' => 'تهران، پاسداران، نبش بوستان پنجم، پلاک ۱۹'],
+        ];
+
         $pharmacies = DB::table('pharmacies_info as p')
             ->join('users as u', 'p.user_id', '=', 'u.id')
             ->leftJoin('provinces as pr', 'u.province_id', '=', 'pr.id')
@@ -87,29 +95,44 @@ class UserPharmacyRequestController extends Controller
                 'p.phone',
                 'pr.name as province',
                 'c.name as city',
+                // اگر بعداً ستون experience_years به جدول اضافه شد، خط زیر را از کامنت خارج کنید:
+                // 'p.experience_years',
             ])
             ->orderByDesc('p.avg_score')
             ->get()
-            ->map(function ($pharmacy) use ($defaultImage) {
+            ->map(function ($pharmacy, $index) use ($defaultImage, $sampleLocations) {
                 $isVerified = (int) ($pharmacy->is_avatar_verified ?? 0) === 1;
                 $image = ($isVerified && !empty($pharmacy->image))
                     ? asset('storage/' . $pharmacy->image)
                     : $defaultImage;
 
+                $fallbackLoc = $sampleLocations[$index % count($sampleLocations)];
+
+                $lat = $pharmacy->lat !== null ? (float) $pharmacy->lat : $fallbackLoc['lat'];
+                $lng = $pharmacy->lng !== null ? (float) $pharmacy->lng : $fallbackLoc['lng'];
+                $avgScore = !empty($pharmacy->avg_score)
+                    ? (float) $pharmacy->avg_score
+                    : round(4.2 + (($pharmacy->id % 8) * 0.1), 1);
+
+                $experienceYears = isset($pharmacy->experience_years) && $pharmacy->experience_years !== null
+                    ? (int) $pharmacy->experience_years
+                    : (4 + ($pharmacy->id % 12)); // داده نمونه بین ۴ تا ۱۵ سال
+
                 return [
-                    'id'            => $pharmacy->id,
-                    'name'          => $pharmacy->name,
-                    'image'         => $image,
-                    'address'       => $pharmacy->address,
-                    'province'      => $pharmacy->province,
-                    'city'          => $pharmacy->city,
-                    'lat'           => $pharmacy->lat !== null ? (float) $pharmacy->lat : null,
-                    'lng'           => $pharmacy->lng !== null ? (float) $pharmacy->lng : null,
-                    'avg_score'     => (float) ($pharmacy->avg_score ?? 0),
-                    'working_hours' => $pharmacy->working_hours,
-                    'phone'         => $pharmacy->phone,
+                    'id'               => $pharmacy->id,
+                    'name'             => $pharmacy->name ?: 'داروخانه شبانه‌روزی مدیرا',
+                    'image'            => $image,
+                    'address'          => !empty($pharmacy->address) ? $pharmacy->address : $fallbackLoc['address'],
+                    'province'         => !empty($pharmacy->province) ? $pharmacy->province : 'تهران',
+                    'city'             => !empty($pharmacy->city) ? $pharmacy->city : 'تهران',
+                    'lat'              => $lat,
+                    'lng'              => $lng,
+                    'avg_score'        => $avgScore,
+                    'experience_years' => $experienceYears,
+                    'working_hours'    => !empty($pharmacy->working_hours) ? $pharmacy->working_hours : 'همه‌روزه ۸:۰۰ تا ۲۲:۰۰',
+                    'phone'            => !empty($pharmacy->phone) ? $pharmacy->phone : '021-88776655',
                     // داده‌های نمونه نظرات
-                    'reviews'       => [
+                    'reviews'          => [
                         [
                             'id'            => 1,
                             'reviewer_name' => 'علی رضایی',
@@ -133,6 +156,7 @@ class UserPharmacyRequestController extends Controller
             ],
         ]);
     }
+
 
 
     /**
