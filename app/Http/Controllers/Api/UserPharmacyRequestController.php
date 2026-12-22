@@ -76,6 +76,31 @@ class UserPharmacyRequestController extends Controller
             ['lat' => 35.7796, 'lng' => 51.4660, 'address' => 'تهران، پاسداران، نبش بوستان پنجم، پلاک ۱۹'],
         ];
 
+        // دسته‌های نمونه تگ برای داروخانه‌هایی که هنوز ستون tags ندارند
+        $sampleTagSets = [
+            [
+                ['id' => 1, 'label' => 'داروخانه خصوصی', 'category' => 'ownership'],
+                ['id' => 2, 'label' => 'شبانه‌روزی', 'category' => 'availability'],
+                ['id' => 3, 'label' => 'بیمه نیروهای مسلح', 'category' => 'insurance'],
+                ['id' => 4, 'label' => 'بیمه تأمین اجتماعی', 'category' => 'insurance'],
+                ['id' => 5, 'label' => 'بیمه تکمیلی', 'category' => 'supplementary_insurance'],
+                ['id' => 6, 'label' => 'ساخت داروهای ترکیبی', 'category' => 'service'],
+            ],
+            [
+                ['id' => 1, 'label' => 'داروخانه دولتی', 'category' => 'ownership'],
+                ['id' => 2, 'label' => 'شبانه‌روزی', 'category' => 'availability'],
+                ['id' => 3, 'label' => 'بیمه سلامت (دولتی)', 'category' => 'insurance'],
+                ['id' => 4, 'label' => 'بیمه نیروهای مسلح', 'category' => 'insurance'],
+                ['id' => 5, 'label' => 'داروهای خاص', 'category' => 'service'],
+            ],
+            [
+                ['id' => 1, 'label' => 'داروخانه خصوصی', 'category' => 'ownership'],
+                ['id' => 2, 'label' => 'بیمه تأمین اجتماعی', 'category' => 'insurance'],
+                ['id' => 3, 'label' => 'بیمه خصوصی', 'category' => 'insurance'],
+                ['id' => 4, 'label' => 'بیمه تکمیلی', 'category' => 'supplementary_insurance'],
+            ],
+        ];
+
         $pharmacies = DB::table('pharmacies_info as p')
             ->join('users as u', 'p.user_id', '=', 'u.id')
             ->leftJoin('provinces as pr', 'u.province_id', '=', 'pr.id')
@@ -95,12 +120,13 @@ class UserPharmacyRequestController extends Controller
                 'p.phone',
                 'pr.name as province',
                 'c.name as city',
-                // اگر بعداً ستون experience_years به جدول اضافه شد، خط زیر را از کامنت خارج کنید:
+                // اگر بعداً ستون‌های زیر به جدول اضافه شدند، از کامنت خارج کنید:
                 // 'p.experience_years',
+                // 'p.tags',
             ])
             ->orderByDesc('p.avg_score')
             ->get()
-            ->map(function ($pharmacy, $index) use ($defaultImage, $sampleLocations) {
+            ->map(function ($pharmacy, $index) use ($defaultImage, $sampleLocations, $sampleTagSets) {
                 $isVerified = (int) ($pharmacy->is_avatar_verified ?? 0) === 1;
                 $image = ($isVerified && !empty($pharmacy->image))
                     ? asset('storage/' . $pharmacy->image)
@@ -118,6 +144,15 @@ class UserPharmacyRequestController extends Controller
                     ? (int) $pharmacy->experience_years
                     : (4 + ($pharmacy->id % 12)); // داده نمونه بین ۴ تا ۱۵ سال
 
+                // خواندن تگ‌ها از دیتابیس (در صورت وجود ستون JSON) یا استفاده از داده نمونه
+                $decodedTags = !empty($pharmacy->tags)
+                    ? (is_string($pharmacy->tags) ? json_decode($pharmacy->tags, true) : $pharmacy->tags)
+                    : null;
+
+                $tags = (is_array($decodedTags) && count($decodedTags) > 0)
+                    ? $decodedTags
+                    : $sampleTagSets[$index % count($sampleTagSets)];
+
                 return [
                     'id'               => $pharmacy->id,
                     'name'             => $pharmacy->name ?: 'داروخانه شبانه‌روزی مدیرا',
@@ -131,6 +166,7 @@ class UserPharmacyRequestController extends Controller
                     'experience_years' => $experienceYears,
                     'working_hours'    => !empty($pharmacy->working_hours) ? $pharmacy->working_hours : 'همه‌روزه ۸:۰۰ تا ۲۲:۰۰',
                     'phone'            => !empty($pharmacy->phone) ? $pharmacy->phone : '021-88776655',
+                    'tags'             => $tags,
                     // داده‌های نمونه نظرات
                     'reviews'          => [
                         [
@@ -156,6 +192,7 @@ class UserPharmacyRequestController extends Controller
             ],
         ]);
     }
+
 
 
 
