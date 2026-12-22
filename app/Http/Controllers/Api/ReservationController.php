@@ -556,6 +556,11 @@ class ReservationController extends Controller
         $isForOther = (bool) $validated['is_for_other'];
         $userId     = $request->user()->id;
 
+        return response()->json([
+            'success' => false,
+            'message' => 'رزرو موقتی یافت نشد یا متعلق به شما نیست.',
+            'data'=>$request->all()
+        ], 404);
         // ۱.۵. بررسی اینکه آیا کاربر نوبت موقتِ در حال انتظاری از قبل دارد یا خیر
         $existingTempSlots = AppointmentSlot::query()
             ->where('patient_id', $userId)
