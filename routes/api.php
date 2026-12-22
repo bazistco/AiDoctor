@@ -560,6 +560,8 @@ Route::group(['prefix' => 'user'],function (){
 
          Route::get('/pharmacy-flow/config', [UserPharmacyRequestController::class, 'flowConfig']);
          Route::get('/pharmacies', [UserPharmacyRequestController::class, 'pharmacies']);
+         Route::get('/pharmacies/{pharmacyId}/booking-info', [UserPharmacyRequestController::class, 'pharmacyBookingInfo']);
+         Route::post('/pharmacies/{pharmacyId}/appointments/payment', [UserPharmacyRequestController::class, 'createBookingPayment']);
          Route::post('/pharmacy-requests', [UserPharmacyRequestController::class, 'storeRequest']);
          Route::get('pharmacy-requests/{id}', [UserPharmacyRequestController::class, 'show']);
          Route::post('pharmacy-requests/{id}/pay', [UserPharmacyRequestController::class, 'pay']);

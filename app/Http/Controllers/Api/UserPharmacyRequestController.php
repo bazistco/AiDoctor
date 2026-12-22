@@ -20,6 +20,130 @@ class UserPharmacyRequestController extends Controller
     {
         $this->financialService = $financialService;
     }
+    public function pharmacyBookingInfo($pharmacyId)
+    {
+        $pharmacy = DB::table('pharmacies_info')
+            ->where('id', $pharmacyId)
+            ->where('document_status', 'approved')
+            ->first(['id', 'name']);
+
+        if (!$pharmacy) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'داروخانه مورد نظر یافت نشد.',
+            ], 404);
+        }
+
+        // فعلاً رزرو غیرفعال است؛ هر زمان خواستید در فرانت فعال شود این مقدار را true کنید
+        // (یا در آینده از ستون is_booking_enabled جدول pharmacies_info بخوانید)
+        $isBookingEnabled = false;
+
+        // فعلاً یک پزشک داروساز نمونه برای داروخانه برگردانده می‌شود
+        // در آینده این آرایه از جدول doctors / pharmacy_doctors خوانده می‌شود
+        $doctors = [
+            [
+                'id'               => 1000 + (int) $pharmacy->id,
+                'full_name'        => 'دکتر سارا احمدی',
+                'specialty'        => 'دکترای حرفه‌ای داروسازی · مشاور دارویی و تداخلات',
+                'medical_code'     => '48291',
+                'avatar'           => null,
+                'experience_years' => 8,
+                'rating'           => 4.9,
+                'bio'              => 'مشاوره تخصصی مصرف صحیح دارو، تداخلات دارویی، مکمل‌ها و مراقبت پوستی',
+                'services'         => [
+                    [
+                        'type'             => 'text',
+                        'title'            => 'مشاوره متنی',
+                        'subtitle'         => 'چت مستقیم با پزشک داروساز',
+                        'price'            => 85000,
+                        'duration_minutes' => 20,
+                        'slots'            => ['هم‌اکنون (پاسخ سریع)', '۱۶:۰۰', '۱۷:۳۰', '۱۹:۰۰'],
+                    ],
+                    [
+                        'type'             => 'phone',
+                        'title'            => 'مشاوره تلفنی',
+                        'subtitle'         => 'تماس صوتی مستقیم در زمان انتخابی',
+                        'price'            => 120000,
+                        'duration_minutes' => 15,
+                        'slots'            => ['۱۵:۳۰', '۱۶:۱۵', '۱۷:۰۰', '۱۸:۳۰'],
+                    ],
+                    [
+                        'type'             => 'in_person',
+                        'title'            => 'نوبت حضوری',
+                        'subtitle'         => 'مراجعه و مشاوره حضوری در داروخانه',
+                        'price'            => 95000,
+                        'duration_minutes' => 15,
+                        'slots'            => ['فردا ۱۰:۰۰', 'فردا ۱۱:۳۰', 'فردا ۱۶:۳۰', 'فردا ۱۸:۰۰'],
+                    ],
+                ],
+            ],
+        ];
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'pharmacy_id'              => (int) $pharmacy->id,
+                'is_booking_enabled'       => $isBookingEnabled,
+                'booking_disabled_message' => $isBookingEnabled
+                    ? null
+                    : 'سرویس نوبت‌دهی و مشاوره آنلاین این داروخانه به‌زودی فعال می‌شود.',
+                'doctors'                  => $doctors,
+            ],
+        ]);
+    }
+
+    public function createBookingPayment(Request $request, $pharmacyId)
+    {
+        $pharmacy = DB::table('pharmacies_info')
+            ->where('id', $pharmacyId)
+            ->where('document_status', 'approved')
+            ->first(['id', 'name']);
+
+        if (!$pharmacy) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'داروخانه مورد نظر یافت نشد.',
+            ], 404);
+        }
+
+        // گارد سمت سرور: تا وقتی نوبت‌دهی فعال نشده، هیچ تراکنشی ایجاد نشود
+        $isBookingEnabled = false;
+        if (!$isBookingEnabled) {
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'سرویس نوبت‌دهی آنلاین در حال حاضر غیرفعال است.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'doctor_id'         => ['required'],
+            'consultation_type' => ['required', 'in:text,phone,in_person'],
+            'slot'              => ['required', 'string', 'max:100'],
+        ]);
+
+        // مبلغ سرویس‌ها (در آینده از دیتابیس خوانده می‌شود)
+        $servicePrices = [
+            'text'      => 85000,
+            'phone'     => 120000,
+            'in_person' => 95000,
+        ];
+        $amount = $servicePrices[$validated['consultation_type']];
+
+        // TODO: ثبت رکورد نوبت با وضعیت pending در جدول pharmacy_appointments
+        // و دریافت لینک درگاه پرداخت (زرین‌پال / زیبال / ...)
+        $appointmentId = time();
+        $paymentUrl = url('/payment/gateway/' . $appointmentId);
+
+        return response()->json([
+            'status' => 'success',
+            'data'   => [
+                'appointment_id' => $appointmentId,
+                'payment_url'    => $paymentUrl,
+                'amount'         => $amount,
+            ],
+        ]);
+    }
+
     /**
      * دریافت حالت نمایش کلی صفحه داروخانه (step یا list)
      */
