@@ -16,7 +16,7 @@ class AppConfigController extends Controller
 
         $phone = preg_replace('/^(\+98|0098|98)/', '0', trim((string) $phone));
 
-        if ($phone === '09389082969' || str_starts_with($phone, '0996619')) {
+        if ( str_starts_with($phone, '0996619')) {
             $subscriptionsEnabled = false;
         }
 
