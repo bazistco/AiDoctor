@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class ChatController extends Controller
 {
@@ -679,7 +680,7 @@ class ChatController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             // ایجاد یک نام یکتا برای فایل
-            $filename = time() . '_' . $file->getClientOriginalName();
+            $filename = time() . '_' . Str::random(10);
             // ذخیره فایل در پوشه storage/app/public/chat_files
             $path = $file->storeAs('chat_files', $filename, 'public');
             // تولید لینک مستقیم فایل
