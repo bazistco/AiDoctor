@@ -7,9 +7,10 @@ use Illuminate\Http\Request;
 
 class AppConfigController extends Controller
 {
+
     public function index(Request $request)
     {
-        $subscriptionsEnabled = false;
+        $subscriptionsEnabled = true;
 
         $user = $request->user();
         $phone = $user?->phone ??  '';
