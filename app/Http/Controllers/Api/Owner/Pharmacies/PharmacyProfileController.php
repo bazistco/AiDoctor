@@ -330,7 +330,7 @@ class PharmacyProfileController extends Controller
         }
 
         // مبلغ حق اشتراک (در محیط تست 15000، برای پروداکشن مبلغ نهایی را جایگزین کنید)
-        $feeAmount = 15000;
+        $feeAmount = 14990000;
 
         DB::beginTransaction();
         try {
