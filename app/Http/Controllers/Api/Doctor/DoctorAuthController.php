@@ -194,15 +194,19 @@ class DoctorAuthController extends Controller
                     'message' => 'استان یا شهر وارد شده معتبر نیست (در حال حاضر فقط خراسان رضوی و مشهد مجاز است).'
                 ], 400);
             }
-
+            $existingUser = User::where('phone', $phone)->first();
+            if ($existingUser->role == 'doctor') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'شما قبلا به عنوان دکتر ثبت نام شده اید'
+                ], 400);
+            }
             DB::beginTransaction();
             try {
                 $fullName = trim($request->firstName . ' ' . $request->lastName);
 
-                // بررسی می‌کنیم که آیا رکورد کاربر از قبل موجود است یا خیر
-                $existingUser = User::where('phone', $phone)->first();
-
                 if ($existingUser) {
+
                     $userId = $existingUser->id;
 
                     // به‌روزرسانی مشخصات و تبدیل نقش کاربر به doctor
