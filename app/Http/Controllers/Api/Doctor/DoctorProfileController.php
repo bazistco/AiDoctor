@@ -92,7 +92,7 @@ class DoctorProfileController extends Controller
             $userData = [];
             if ($request->has('name')) $userData['name'] = $validated['name'];
             if ($request->has('email')) $userData['email'] = $validated['email'];
-            if ($request->has('phone')) $userData['phone'] = $validated['phone'];
+//            if ($request->has('phone')) $userData['phone'] = $validated['phone'];
             if ($request->has('gender')) $userData['gender'] = $validated['gender'];
 
             if (!empty($userData)) {
