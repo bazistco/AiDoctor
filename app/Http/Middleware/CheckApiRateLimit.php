@@ -28,10 +28,8 @@ class CheckApiRateLimit
             ->select('subscription_plans.slug')
             ->first();
 
-// اگر کاربر پلن نداشت (یا منقضی شده بود)، مقدار 'none' در نظر گرفته می‌شود
         $planSlug = $userPlan ? $userPlan->slug : 'none';
 
-// تعیین محدودیت روزانه: بدون پلن = 3، پایه = 10، حرفه‌ای = 20، پریمیوم = 30
         $dailyLimit = match ($planSlug) {
             'basic'   => 2,
             'pro'     => 6,
